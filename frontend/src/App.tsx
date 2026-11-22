@@ -144,6 +144,9 @@ export function App() {
       // 1.6.10 (DT-28): claves de API guardadas con la semilla anterior → CryptoKey no exportable.
       await migrateApiKeysToDeviceKey();
       await initStore();
+      // 1.6.13 (QA-031): el estado de la IA gratuita se pide al abrir la app (antes, al entrar a Ajustes),
+      // así la tarjeta de Ajustes ya tiene su contenido y no desplaza la página.
+      void useAppStore.getState().refreshSharedAI();
       const currentProfile = useAppStore.getState().profile;
       if (!currentProfile || !currentProfile.name || currentProfile.name.trim().toLowerCase() === 'candidato') {
         try {
@@ -213,7 +216,9 @@ export function App() {
         <Navbar llmSettings={settings} />
 
         {/* Main Routed Content Area */}
-        <main id="contenido" tabIndex={-1} className="focus:outline-none max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 pb-28 lg:pb-8">
+        {/* 1.6.13 (QA-031): el contenido ocupa al menos la pantalla (bajo la barra de 64 px), cargando o no. Así el pie no
+            aparece arriba mientras carga y luego salta abajo (0,2 de desplazamiento en Mi perfil), ni sube en páginas cortas. */}
+        <main id="contenido" tabIndex={-1} className="min-h-[calc(100dvh-4rem)] focus:outline-none max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 pb-28 lg:pb-8">
           {isLoading ? (
             <div className="flex flex-col items-center justify-center min-h-[50vh] space-y-4">
               <img

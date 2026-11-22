@@ -209,7 +209,9 @@ export const MemoryChat: React.FC<MemoryChatProps> = ({
         {
           id: Math.random().toString(36).substring(2, 9),
           role: 'assistant',
-          content: `Entendí este cambio para tu perfil:\n• ${changes.map(describeChange).join('\n• ')}\n\n¿Lo guardo?`,
+          content: changes.length > 1
+            ? `Entendí estos cambios para tu perfil:\n• ${changes.map(describeChange).join('\n• ')}\n\n¿Los guardo?`
+            : `Entendí este cambio para tu perfil:\n• ${describeChange(changes[0])}\n\n¿Lo guardo?`,
           timestamp: now,
           profileChanges: changes,
           profileChangesStatus: 'pending'

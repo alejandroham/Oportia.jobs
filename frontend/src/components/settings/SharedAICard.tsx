@@ -22,11 +22,28 @@ export const SharedAICard: React.FC = () => {
   const [justActivated, setJustActivated] = useState(false);
   const shared = settings.shared_ai;
 
+  // 1.6.13 (QA-031): mientras llega el estado de la IA gratuita se reserva su espacio. Antes la tarjeta
+  // (hasta 1.150 px de alto en celular) aparecía de golpe y empujaba todo Ajustes (CLS 0,67 en celular).
+  const [loaded, setLoaded] = useState(Boolean(shared));
   useEffect(() => {
-    refreshSharedAI();
+    let alive = true;
+    refreshSharedAI().finally(() => alive && setLoaded(true));
+    return () => {
+      alive = false;
+    };
   }, [refreshSharedAI]);
 
-  if (!shared) return null;
+  if (!shared) {
+    if (loaded) return null;
+    return (
+      <div
+        role="status"
+        aria-busy="true"
+        aria-label="Cargando la IA gratuita"
+        className="apple-glass apple-card p-6 rounded-2xl min-h-[1150px] sm:min-h-[700px] lg:min-h-[624px] animate-pulse"
+      />
+    );
+  }
 
   const ownKey = Boolean(settings.has_own_key);
   const bothChecked = checks[0] && checks[1];

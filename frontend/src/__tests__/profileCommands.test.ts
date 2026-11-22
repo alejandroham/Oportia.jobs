@@ -73,3 +73,44 @@ describe('Palabras clave sugeridas', () => {
     expect(suggestKeywords({ ...base, headline: 'Encargado de Informática', primary_profession: 'Encargado de Informática' })).toContain('Mesa de ayuda');
   });
 });
+
+// 1.6.13 (QA-012): sin IA, Opi separa cada dato de un mensaje en vez de guardar solo el primero o mezclarlos.
+describe('parseProfileCommand separa entidades', () => {
+  it('dos idiomas en una frase', () => {
+    expect(parseProfileCommand('hablo inglés avanzado y portugués básico')).toEqual([
+      { kind: 'language', language: 'Inglés', level: 'Avanzado' },
+      { kind: 'language', language: 'Portugués', level: 'Básico' }
+    ]);
+  });
+  it('dos cursos o títulos son dos registros', () => {
+    expect(parseProfileCommand('tengo un diplomado en Gestión en Salud y un curso de Excel avanzado')).toEqual([
+      { kind: 'certifications', values: ['Diplomado en Gestión en Salud', 'Curso de Excel avanzado'] }
+    ]);
+    expect(parseProfileCommand('tengo licencia de conducir clase B y un curso de grúa horquilla')[0]).toEqual({
+      kind: 'certifications', values: ['Licencia de conducir clase B', 'Curso de grúa horquilla']
+    });
+  });
+  it('separa habilidades técnicas de blandas', () => {
+    expect(parseProfileCommand('Agrega Python, Excel y trabajo en equipo a mis habilidades')).toEqual([
+      { kind: 'skills', values: ['Python', 'Excel'] },
+      { kind: 'soft_skills', values: ['Trabajo en equipo'] }
+    ]);
+  });
+  it('varios pedidos en un mensaje', () => {
+    expect(parseProfileCommand('agrega SAP a mis habilidades, y también busco trabajo de bodeguero')).toEqual([
+      { kind: 'skills', values: ['SAP'] },
+      { kind: 'target_role', action: 'add', value: 'Bodeguero' }
+    ]);
+    expect(parseProfileCommand('Hablo inglés intermedio. Tengo un curso de primeros auxilios.')).toEqual([
+      { kind: 'language', language: 'Inglés', level: 'Intermedio' },
+      { kind: 'certifications', values: ['Curso de primeros auxilios'] }
+    ]);
+    expect(parseProfileCommand('quita capataz de lo que busco y agrega jefe de obra a lo que busco')).toEqual([
+      { kind: 'target_role', action: 'remove', value: 'Capataz' },
+      { kind: 'target_role', action: 'add', value: 'Jefe de obra' }
+    ]);
+  });
+  it('no corta una habilidad que parece verbo', () => {
+    expect(parseProfileCommand('agrega Excel y manejo de grúa a mis habilidades')).toEqual([{ kind: 'skills', values: ['Excel', 'Manejo de grúa'] }]);
+  });
+});

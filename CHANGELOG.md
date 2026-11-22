@@ -5,6 +5,28 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ---
 
+## [1.6.13] - 2026-11-21 — *Pendientes de la auditoría: estabilidad visual, Opi sin IA y entrevista*
+
+Cierra los hallazgos que quedaban abiertos de la auditoría QA del 19-nov-2026 (QA-031, QA-012 en su parte sin IA).
+
+### 📐 La página ya no salta al cargar (QA-031)
+- Medido con Playwright: **Ajustes movía la página 0,67–0,75 (CLS) en celular y 0,23 en escritorio** porque la tarjeta de la IA gratuita aparecía medio segundo después y empujaba todo hacia abajo. Mi perfil llegaba a 0,2 porque el pie de página subía mientras cargaba.
+- La tarjeta de la IA gratuita reserva su espacio mientras carga, el estado de la IA se pide apenas abre la app y el contenido principal ocupa al menos la altura de la pantalla.
+- Resultado: **todas las páginas quedan en 0,010 o menos** en celular y escritorio, con y sin CV (lo recomendado es bajo 0,1). Hay una prueba automática que lo vigila.
+
+### 🦉 Opi entiende varios datos en un mensaje, sin IA (QA-012)
+Antes Opi guardaba solo el primer dato o los mezclaba en uno:
+- "hablo inglés avanzado y portugués básico" → ahora **dos idiomas** (antes solo inglés).
+- "tengo un diplomado en Gestión en Salud y un curso de Excel" → ahora **dos cursos** (antes uno solo con todo el texto).
+- "agrega Python, Excel y trabajo en equipo a mis habilidades" → Python y Excel van a **técnicas** y trabajo en equipo a **blandas**.
+- "agrega SAP a mis habilidades y también busco trabajo de bodeguero", "Hablo inglés. Tengo un curso de primeros auxilios." → **cada pedido por separado**.
+- Opi muestra la lista completa y pregunta "¿Los guardo?" antes de cambiar nada, como siempre.
+
+### 🎤 Preparación de entrevista
+- `/api/coach/interview-prep` respondía **404 "Empleo no encontrado"** cuando la IA no estaba disponible o el cupo se había agotado. Ahora entrega el error real de la IA (con su mensaje y tiempo de espera) y, si faltan datos de la oferta o del perfil, un 422 claro.
+
+---
+
 ## [1.6.12] - 2026-11-20 — *Contenido, datos del índice y deuda técnica*
 
 Décima y última versión del plan de la auditoría QA del 19-nov-2026 (QA-017, QA-019, QA-020, QA-021, QA-022, QA-025, QA-033, QA-034, QA-035, QA-038, QA-044, QA-046, QA-049).

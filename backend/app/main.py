@@ -1329,13 +1329,19 @@ def get_targeted_interview_prep(data: dict):
     interviewer_role = data.get("interviewer_role", "all")
     job_data = data.get("job")
     profile_data = data.get("profile")
-    if job_data and profile_data:
+    if job_data or profile_data:
+        # 1.6.13: antes cualquier error (sin IA, cupo agotado, datos incompletos) caía a la búsqueda por
+        # job_id y respondía 404 "Empleo no encontrado". Ahora los errores de la IA llegan tal cual
+        # (401/429/503 con su mensaje) y los datos incompletos responden 422.
+        if not (job_data and profile_data):
+            raise HTTPException(status_code=422, detail="Faltan los datos de la oferta o de tu perfil para preparar la entrevista")
         try:
             job = JobPosting(**job_data)
             profile = CandidateProfile(**profile_data)
-            return career_coach.generate_targeted_interview_prep(job, profile, interviewer_role)
         except Exception as e:
-            logger.warning(f"Error in stateless interview prep: {type(e).__name__}")  # sin contenido del perfil
+            logger.warning(f"Invalid stateless interview prep payload: {type(e).__name__}")  # sin contenido del perfil
+            raise HTTPException(status_code=422, detail="Los datos de la oferta o de tu perfil no son válidos")
+        return career_coach.generate_targeted_interview_prep(job, profile, interviewer_role)
     job_id = data.get("job_id")
     job = db.get_job_by_id(job_id) if job_id else None
     if not job:

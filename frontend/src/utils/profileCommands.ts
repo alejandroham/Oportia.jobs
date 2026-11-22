@@ -52,7 +52,44 @@ const LINK_SITES: Array<[RegExp, string]> = [
 const EDU_WORDS = /(titulo|magister|master|maestria|doctorado|licenciatura|postitulo|carrera|tecnico de nivel superior|tecnico profesional|ingenieria|pregrado|bachillerato)/;
 const CERT_WORDS = /(diplomado|curso|certificacion|certificado|capacitacion|licencia de conducir|licencia clase)/;
 
-export function parseProfileCommand(message: string): ProfileChange[] {
+const LANGS = 'ingles|frances|portugues|aleman|italiano|chino|mandarin|japones|coreano|espanol|mapudungun|lengua de senas';
+
+const SOFT_SKILLS = /^(liderazgo|trabajo en equipo|comunicacion(?: efectiva| asertiva)?|empatia|proactividad|proactivo|responsabilidad|responsable|puntualidad|adaptabilidad|flexibilidad|resolucion de problemas|trabajo bajo presion|tolerancia a la frustracion|orientacion al cliente|atencion al cliente|creatividad|organizacion|negociacion|pensamiento critico|iniciativa|compromiso|escucha activa|gestion del tiempo|autonomia|resiliencia)$/;
+const isSoftSkill = (v: string) => SOFT_SKILLS.test(normalizeText(v).trim());
+
+/** Junta cambios del mismo tipo de lista ("Excel" + "SAP" → un solo "Agregar a tus habilidades"). */
+function mergeSameKind(changes: ProfileChange[]): ProfileChange[] {
+  const out: ProfileChange[] = [];
+  for (const c of changes) {
+    if ('values' in c) {
+      const prev = out.find((o) => o.kind === c.kind && 'values' in o) as (ProfileChange & { values: string[] }) | undefined;
+      if (prev) {
+        const seen = new Set(prev.values.map(normalizeText));
+        prev.values = [...prev.values, ...c.values.filter((v) => !seen.has(normalizeText(v)))];
+        continue;
+      }
+      out.push({ ...c, values: [...c.values] } as ProfileChange);
+    } else if (!out.some((o) => JSON.stringify(o) === JSON.stringify(c))) out.push(c);
+  }
+  return out;
+}
+
+function studyItem(phrase: string, changes: ProfileChange[]) {
+  const inst = phrase.match(/\s+(?:de la|del|en la|en el)\s+((?:universidad|instituto|ip|cft|u\.|duoc|inacap|otec|sence)[^,]*)$/i);
+  const main = inst ? phrase.slice(0, inst.index).trim() : phrase;
+  const nphrase = normalizeText(main);
+  if (CERT_WORDS.test(nphrase) && !EDU_WORDS.test(nphrase)) {
+    changes.push({ kind: 'certifications', values: [cap(main)] });
+  } else if (EDU_WORDS.test(nphrase)) {
+    const m = main.match(/^(.+?)\s+(?:en|de)\s+(.+)$/i);
+    changes.push({
+      kind: 'education',
+      item: { degree: cap(m ? m[1] : main), field_of_study: m ? cap(m[2]) : '', institution: inst ? cap(inst[1]) : '', graduation_year: '' }
+    });
+  }
+}
+
+function parseClause(message: string): ProfileChange[] {
   const original = (message || '').trim();
   const t = normalizeText(original);
   const changes: ProfileChange[] = [];
@@ -102,16 +139,29 @@ export function parseProfileCommand(message: string): ProfileChange[] {
       if (target === 'habilidades blandas') changes.push({ kind: 'soft_skills', values });
       else if (target === 'palabras clave' || target === 'tecnologias') changes.push({ kind: 'keywords', values });
       else if (target === 'certificaciones' || target === 'cursos') changes.push({ kind: 'certifications', values });
-      else changes.push({ kind: 'skills', values });
+      else if (target === 'habilidades' || target === 'competencias') {
+        // 1.6.13 (QA-012): "agrega Excel y liderazgo a mis habilidades" separa técnicas de blandas.
+        const soft = values.filter(isSoftSkill);
+        const tech = values.filter((v) => !isSoftSkill(v));
+        if (tech.length) changes.push({ kind: 'skills', values: tech });
+        if (soft.length) changes.push({ kind: 'soft_skills', values: soft });
+      } else changes.push({ kind: 'skills', values });
     }
     return changes;
   }
 
   // Idiomas: "hablo inglés intermedio", "tengo inglés nivel avanzado"
-  const lang = t.match(/(?:hablo|manejo|tengo|domino)\s+(?:el\s+)?(ingles|frances|portugues|aleman|italiano|chino|mandarin|japones|coreano|espanol|mapudungun|lengua de senas)(?:\s+(?:a\s+)?(?:nivel\s+)?(basico|intermedio|avanzado|fluido|nativo))?/);
+  const lang = t.match(new RegExp(`(?:hablo|manejo|tengo|domino)\\s+(?:el\\s+)?(${LANGS})`));
   if (lang) {
     const names: Record<string, string> = { ingles: 'Inglés', frances: 'Francés', portugues: 'Portugués', aleman: 'Alemán', espanol: 'Español', japones: 'Japonés', mandarin: 'Mandarín', 'lengua de senas': 'Lengua de señas' };
-    changes.push({ kind: 'language', language: names[lang[1]] || cap(lang[1]), level: LEVELS[lang[2] || 'intermedio'] || 'Intermedio' });
+    // 1.6.13 (QA-012): "hablo inglés avanzado y portugués básico" son dos idiomas.
+    const re = new RegExp(`\\b(${LANGS})(?:\\s+(?:a\\s+)?(?:nivel\\s+)?(basico|intermedio|avanzado|fluido|nativo))?`, 'g');
+    for (const m of t.slice(lang.index).matchAll(re)) {
+      const language = names[m[1]] || cap(m[1]);
+      if (!changes.some((c) => c.kind === 'language' && c.language === language)) {
+        changes.push({ kind: 'language', language, level: LEVELS[m[2] || 'intermedio'] || 'Intermedio' });
+      }
+    }
     return changes;
   }
 
@@ -120,20 +170,21 @@ export function parseProfileCommand(message: string): ProfileChange[] {
   const study = t.match(/(?:tengo|obtuve|termine|hice|saque|curse|aprobe|me titule de|me titule como|soy)\s+(?:un|una|el|la)?\s*((?:diplomado|curso|certificacion|certificado|capacitacion|titulo|magister|master|maestria|doctorado|licenciatura|postitulo|tecnico de nivel superior|licencia)[^.!?]*)/);
   if (study) {
     const start = t.indexOf(study[1]);
-    const phrase = original.slice(start, start + study[1].length).trim().replace(/[.!¡¿?]+$/, '');
-    const inst = phrase.match(/\s+(?:de la|del|en la|en el)\s+((?:universidad|instituto|ip|cft|u\.|duoc|inacap|otec|sence)[^,]*)$/i);
-    const main = inst ? phrase.slice(0, inst.index).trim() : phrase;
-    const nphrase = normalizeText(main);
-    if (CERT_WORDS.test(nphrase) && !EDU_WORDS.test(nphrase)) {
-      changes.push({ kind: 'certifications', values: [cap(main)] });
-    } else if (EDU_WORDS.test(nphrase)) {
-      const m = main.match(/^(.+?)\s+(?:en|de)\s+(.+)$/i);
-      changes.push({
-        kind: 'education',
-        item: { degree: cap(m ? m[1] : main), field_of_study: m ? cap(m[2]) : '', institution: inst ? cap(inst[1]) : '', graduation_year: '' }
-      });
+    // 1.6.13 (QA-012): "un diplomado en X y un curso de Y" son dos registros, no uno.
+    const whole = study[1];
+    const cuts = [0];
+    for (const m of whole.matchAll(/(?:\s*,\s*|\s+)(?:y|e)?\s*(?:un|una|el|la)?\s*(?=(?:diplomado|curso|certificacion|certificado|capacitacion|titulo|magister|master|maestria|doctorado|licenciatura|postitulo|tecnico de nivel superior|licencia)\b)/g)) {
+      if (m.index && m.index > 0 && /,|\by\b|\be\b/.test(m[0])) cuts.push(m.index);
     }
-    return changes;
+    cuts.push(whole.length);
+    for (let i = 0; i < cuts.length - 1; i++) {
+      let a = cuts[i];
+      const seg = whole.slice(a, cuts[i + 1]);
+      a += seg.length - seg.replace(/^(?:\s*,\s*|\s+)?(?:y|e)?\s*(?:un|una|el|la)?\s*/, '').length;
+      const phrase = original.slice(start + a, start + cuts[i + 1]).trim().replace(/[.!¡¿?,]+$/, '');
+      if (phrase) studyItem(phrase, changes);
+    }
+    return mergeSameKind(changes);
   }
 
   // Profesión adicional: "también soy técnico en administración", "además trabajo como guardia"
@@ -143,6 +194,35 @@ export function parseProfileCommand(message: string): ProfileChange[] {
     changes.push({ kind: 'profession', value: cap(original.slice(start, start + prof[1].length).trim()) });
   }
   return changes;
+}
+
+// Dónde empieza otra frase con otro pedido: "agrega Excel a mis habilidades y hablo inglés",
+// "Hablo inglés. Tengo un curso de primeros auxilios.", "…, y también busco trabajo de bodeguero".
+const CLAUSE_START = `(?:(?:tambien|ademas)\\s+)?(?:hablo|domino|manejo\\s+(?:el\\s+)?(?:${LANGS})|tengo|obtuve|termine|hice|saque|curse|aprobe|me titule|agrega|agregar|anade|añade|suma|incluye|anota|quita|quitar|elimina|eliminar|saca|borra|busco|quiero|ya no|me interesa|soy|trabajo como|mi (?:linkedin|github|behance|portafolio|sitio|pagina))\\b`;
+const CLAUSE_SPLIT = new RegExp(`(?:[.;!?]+\\s+|\\n+\\s*|\\s*,\\s*(?:(?:y|e|pero)\\s+)?|\\s+(?:y|e|pero)\\s+|\\s+(?=(?:tambien|ademas)\\s))(?=${CLAUSE_START})`, 'g');
+
+const countItems = (cs: ProfileChange[]) => cs.reduce((n, c) => n + ('values' in c ? c.values.length : 1), 0);
+
+/**
+ * Detecta los cambios pedidos en un mensaje. 1.6.13 (QA-012): un mensaje puede traer varios
+ * pedidos ("agrega SAP a mis habilidades y hablo inglés intermedio"); antes se guardaba solo el primero.
+ */
+export function parseProfileCommand(message: string): ProfileChange[] {
+  const original = (message || '').trim();
+  if (!original) return [];
+  const whole = parseClause(original);
+  const t = normalizeText(original);
+  const cuts = [0];
+  for (const m of t.matchAll(CLAUSE_SPLIT)) if (m.index! > 0) cuts.push(m.index!);
+  if (cuts.length === 1) return mergeSameKind(whole);
+  cuts.push(t.length);
+  const parts: ProfileChange[] = [];
+  for (let i = 0; i < cuts.length - 1; i++) {
+    const clause = original.slice(cuts[i], cuts[i + 1]).replace(/^(?:[\s.;!?,]+|(?:y|e|pero)\s+)+/i, '').trim();
+    if (clause) parts.push(...parseClause(clause));
+  }
+  // Si cortar en frases pierde algo ("agrega Excel y manejo de grúa a mis habilidades"), vale el mensaje completo.
+  return mergeSameKind(countItems(parts) >= countItems(whole) ? parts : whole);
 }
 
 /** Texto para confirmar el cambio en el chat. */
