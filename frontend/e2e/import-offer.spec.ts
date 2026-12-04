@@ -1,10 +1,15 @@
 /** Importar oferta: pegar el texto (uso personal), Indeed no se lee por enlace y "Buscar también en" abre los portales. */
 import { test, expect } from '@playwright/test';
 
+// 1.6.14: la fecha de cierre era fija (30-nov-2026) y la prueba falló al pasar esa fecha. Ahora siempre queda 30 días adelante.
+const future = new Date(Date.now() + 30 * 86400000);
+const DEADLINE = future.toISOString().slice(0, 10);
+const DEADLINE_DAY = String(future.getUTCDate());
+
 const pasted = {
   method: 'ia', note: null,
   job: { id: 'p1', title: 'Supervisor de Obra', company: 'Constructora Los Andes SpA', location: 'Concepción', region: 'Región del Biobío',
-    is_remote: false, modality: 'Presencial', salary_range: '$1.400.000 líquidos', deadline: '2026-11-30', description: 'Supervisión de obra.',
+    is_remote: false, modality: 'Presencial', salary_range: '$1.400.000 líquidos', deadline: DEADLINE, description: 'Supervisión de obra.',
     url: 'https://cl.indeed.com/viewjob?jk=abc', source: 'pegada', tags: ['Pegada por ti', 'Indeed'], discovered_at: new Date().toISOString(), status: 'discovered' }
 };
 
@@ -38,5 +43,5 @@ test('pegar el texto de una oferta la guarda en Mis postulaciones y ofrece busca
 
   await page.goto('/postulaciones');
   await expect(page.getByText('Supervisor de Obra').first()).toBeVisible();
-  await expect(page.getByText(/Cierra el 30 nov/).first()).toBeVisible();
+  await expect(page.getByText(new RegExp(`Cierra el ${DEADLINE_DAY} `)).first()).toBeVisible();
 });
