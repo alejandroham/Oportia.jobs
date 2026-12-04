@@ -43,7 +43,8 @@ def _env_int(name: str, default: int) -> int:
 
 
 def per_user_limit() -> int:
-    return _env_int("SHARED_AI_DAILY_LIMIT_PER_USER", 15)
+    # 1.6.14: de 15 a 50 consultas por persona al día (Opi conversa más: entrevistas y mejorar CV).
+    return _env_int("SHARED_AI_DAILY_LIMIT_PER_USER", 50)
 
 
 def per_ip_limit() -> int:

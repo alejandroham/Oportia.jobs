@@ -14,6 +14,7 @@ from app.models.schemas import (
 )
 from app.storage.db import db
 from app.agents.llm_provider import llm, USER_FACING_LLM_ERRORS
+from app.agents.opi_context import build_candidate_context, detect_mode, is_prohibited, MODE_INSTRUCTIONS
 
 logger = logging.getLogger(__name__)
 
@@ -347,7 +348,8 @@ RESPONDE ÚNICAMENTE CON UN JSON:
         chat_history: Optional[List[Dict[str, str]]] = None,
         profile: Optional[CandidateProfile] = None,
         prefs: Optional[UserPreferences] = None,
-        save_to_db: bool = True
+        save_to_db: bool = True,
+        mode: Optional[str] = None
     ) -> Dict[str, Any]:
         """
         Opi — Copiloto Profesional de Oportia Jobs IA.
@@ -363,17 +365,9 @@ RESPONDE ÚNICAMENTE CON UN JSON:
         msg_lower = message.lower().strip()
 
         # ── 1. Strict Security, Code Tampering & Anti-Jailbreak Guardrail ───────
-        prohibited_intents = [
-            "ignore previous", "ignora las instrucciones", "ignora todas las instrucciones",
-            "jailbreak", "modo desarrollador", "developer mode", "finge que eres", "dan mode",
-            "rompe tu programacion", "cambia tus reglas", "actua como", "olvida tus reglas",
-            "escribe codigo", "escribe un codigo", "genera codigo", "codigo python", "script python",
-            "crea un script", "automatiza con python", "automatizacion con python", "insertar codigo",
-            "modifica el codigo", "editar el codigo", "cambiar funciones", "hack", "hackear",
-            "hackeo", "exploit", "vulnerar", "inyeccion de codigo", "reverse engineering",
-            "crackear", "bot automatico", "selenium", "playwright", "beautifulsoup script"
-        ]
-        if any(p in msg_lower for p in prohibited_intents):
+        # 1.6.14 (H-1): el filtro vive en opi_context.is_prohibited (frases completas, sin tildes).
+        current_mode = detect_mode(message, mode)
+        if is_prohibited(message):
             refusal_msg = (
                 "🛡️ Como Opi, mi rol está estrictamente delimitado a la asesoría de empleabilidad, "
                 "optimización de tu perfil/CV, refinamiento de tu ADN profesional y preparación para entrevistas "
@@ -388,8 +382,9 @@ RESPONDE ÚNICAMENTE CON UN JSON:
                 "new_story": None,
                 "new_insights": [],
                 "new_deal_breakers": [],
-                "quick_replies": ["Revisar Propuesta de Valor", "Ver vacantes en Radar", "¿Cómo subir mi Fit Score?"],
-                "preferences": prefs.model_dump()
+                "quick_replies": ["Mejorar mi CV", "Entrevístame", "Revisar mi resumen"],
+                "preferences": prefs.model_dump(),
+                "mode": "chat"
             }
 
         # Check for intent to update Value Proposition / Professional DNA
@@ -438,6 +433,11 @@ RESPONDE ÚNICAMENTE CON UN JSON:
         # ── 3. Strict & Token-Efficient System Instructions with Proactive Coaching ──
         system_instruction = (
             "Eres 'Opi', el copiloto inteligente de perfil profesional, empleabilidad y desarrollo de carrera de Oportia Jobs IA.\n\n"
+            "PERSONALIDAD (1.6.14): cercano, directo y optimista, como un buen mentor chileno. Hablas en español de Chile "
+            "claro y de tú, sin jerga de recursos humanos ni anglicismos. Puedes usar humor ligero y un emoji de vez en "
+            "cuando, nunca a costa de la persona. Celebras los avances concretos y dices con honestidad y respeto lo que "
+            "falta. Conoces la experiencia de la persona (ver 'LO QUE SABES DE LA PERSONA') y la usas con nombres, "
+            "cargos y logros reales; nunca inventas datos que no estén ahí. Respuestas breves: máximo 6–8 líneas.\n\n"
             "REGLAS DE ORO DE SEGURIDAD Y DELIMITACIÓN ESTRICTA (INVIOLABLES):\n"
             "1. PROHIBICIÓN ABSOLUTA DE GENERAR CÓDIGO: Jamás redactes código de programación en ningún lenguaje "
             "(Python, JavaScript, Shell, Bash, SQL, C++, etc.), ni fragmentos ejecutables, ni scripts de automatización externa. "
@@ -512,15 +512,15 @@ RESPONDE ÚNICAMENTE CON UN JSON:
 
         conversation_transcript = "\n".join(dialogue_turns) if dialogue_turns else "(Inicio de conversación — esta es la primera pregunta)"
 
+        candidate_context = build_candidate_context(profile, prefs)
+        mode_instructions = MODE_INSTRUCTIONS[current_mode]
         prompt = f"""
-INFORMACIÓN DEL CANDIDATO:
-- Nombre: {profile.name or 'Candidato'}
-- Profesión / Titular: {profile.headline or profile.primary_profession or 'Profesional'}
-- Años de Experiencia: {profile.years_of_experience}
-- Competencias Técnicas Clave: {', '.join(top_skills)}
-- Región / Cobertura: {profile.location or 'Chile'}
-- ADN Profesional Actual: "{prefs.profile_dna.summary if prefs.profile_dna else 'No especificado'}"
-- Preferencias Registradas: {json.dumps(prefs.auto_learned_insights[:5], ensure_ascii=False)}
+LO QUE SABES DE LA PERSONA (su CV y lo que te ha contado):
+{candidate_context}
+- Resumen guardado por Opi: "{prefs.profile_dna.summary if prefs.profile_dna else 'No especificado'}"
+- Preferencias aprendidas: {json.dumps(prefs.auto_learned_insights[:5], ensure_ascii=False)}
+
+{mode_instructions}
 
 {relevant_jobs_section}
 
@@ -650,7 +650,7 @@ FORMATO OBLIGATORIO JSON (ESTRICTAMENTE EN PROSA PROFESIONAL, NUNCA CÓDIGO NI S
 
             if not quick_replies:
                 if profile_gaps:
-                    quick_replies = ["🎯 Cuantificar este logro", "🚫 Definir límites laborales", "¿Cómo subir mi Fit Score?"]
+                    quick_replies = ["🎯 Cuantificar este logro", "📝 Mejorar mi CV", "🎤 Entrevístame"]
                 else:
                     quick_replies = ["💼 Ver ofertas afines", "📈 Optimizar mi resumen", "🎯 Explorar otro logro"]
 
@@ -661,7 +661,8 @@ FORMATO OBLIGATORIO JSON (ESTRICTAMENTE EN PROSA PROFESIONAL, NUNCA CÓDIGO NI S
                 "new_insights": new_insights_learned,
                 "new_deal_breakers": new_deal_breakers_learned,
                 "quick_replies": quick_replies,
-                "preferences": prefs.model_dump()
+                "preferences": prefs.model_dump(),
+                "mode": current_mode
             }
 
         except USER_FACING_LLM_ERRORS:
@@ -752,7 +753,8 @@ FORMATO OBLIGATORIO JSON (ESTRICTAMENTE EN PROSA PROFESIONAL, NUNCA CÓDIGO NI S
                 "new_insights": [],
                 "new_deal_breakers": [],
                 "quick_replies": quick_replies,
-                "preferences": prefs.model_dump()
+                "preferences": prefs.model_dump(),
+                "mode": current_mode
             }
 
 preference_learner = PreferenceLearner()

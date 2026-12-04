@@ -476,7 +476,8 @@ def chat_opi_stateless(req: StatelessChatOpiRequest):
         save_to_db=False
     )
 
-@app.post("/api/memory/chat")
+# 1.6.14 (H-2): el chat que usa la app tiene el mismo freno por minuto que las otras rutas de IA.
+@app.post("/api/memory/chat", dependencies=[Depends(ai_rate_limiter)])
 def memory_chat(payload: dict):
     """Conversational Memory Coach to feed and enrich AI cognitive memory in real-time"""
     message = payload.get("message", "").strip()
@@ -512,7 +513,8 @@ def memory_chat(payload: dict):
         chat_history=history,
         profile=profile,
         prefs=prefs,
-        save_to_db=save_to_db
+        save_to_db=save_to_db,
+        mode=payload.get("mode")  # 1.6.14: "chat", "entrevista" o "mejorar_cv" (el último que devolvió Opi)
     )
     return result
 
