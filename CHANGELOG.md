@@ -5,6 +5,31 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ---
 
+## [1.6.14] - 2026-12-03 — *Opi te conoce, te entrevista y te ayuda con el CV*
+
+Primera versión de la revisión previa a 1.7.0. Desde ahora: clean code con el skill `ub-mode` (prueba que falla primero, cambios chicos), cambios quirúrgicos y documentación en cada versión. Revisión y hallazgos en [docs/especificaciones/REVISION_PRE_1.7.0.md](docs/especificaciones/REVISION_PRE_1.7.0.md).
+
+### 🦉 Opi
+- **Conoce tu experiencia:** antes solo recibía tu nombre, titular, años, 8 habilidades y región. Ahora también tus cargos, empresas, fechas, funciones, logros, estudios, cursos, idiomas, lo que buscas y tus logros guardados (sin correo, teléfono ni enlaces, y con un tope de tamaño).
+- **Modo entrevista:** "Entrevístame para un cargo" → Opi hace una pregunta a la vez, te dice qué estuvo bien y qué faltó, y te muestra un ejemplo de respuesta con tu experiencia real. Cierra con un resumen.
+- **Modo mejorar CV:** "Hazme preguntas para mejorar mi CV" → Opi revisa lo que falta (cargos sin logros, sin resumen o sin estudios), pregunta un dato a la vez y te propone la frase lista para el CV.
+- Mientras dura un modo, un aviso sobre la caja de texto lo indica, con un botón **Terminar**.
+- **Más personalidad:** cercano, directo y optimista, en español de Chile, sin jerga y con respuestas cortas.
+- **Cupo de la IA gratuita: de 15 a 50 consultas por persona al día** (el total diario de la app sigue en 500).
+
+### 🛠️ Correcciones
+- **H-1:** Opi bloqueaba "actua como entrevistador" (sin tilde) y palabras como "hackathon" como si fueran ataques. El filtro ahora compara frases completas y sin tildes; los ataques reales se siguen bloqueando.
+- **H-2:** el chat que usa la app no tenía el freno de 40 llamadas de IA por minuto que sí tienen las demás rutas. Ahora lo tiene.
+
+### 📚 Documentación
+- **Arquitectura** con diagramas ([docs/ARQUITECTURA.md](docs/ARQUITECTURA.md)): piezas, dónde vive cada dato y el recorrido de un mensaje a Opi.
+- **Portal de especificaciones** ([docs/especificaciones/](docs/especificaciones/README.md)) con glosario y la primera ficha: [Opi](docs/especificaciones/OPI.md).
+
+### ✅ Pruebas
+- Backend: `test_opi_modes.py` (11 pruebas). App: `opiMode.test.ts` y la prueba de punta a punta `opi-modes.spec.ts`.
+
+---
+
 ## [1.6.13] - 2026-11-21 — *Pendientes de la auditoría: estabilidad visual, Opi sin IA y entrevista*
 
 Cierra los hallazgos que quedaban abiertos de la auditoría QA del 19-nov-2026 (QA-031, QA-012 en su parte sin IA).

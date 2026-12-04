@@ -1,0 +1,37 @@
+# Portal de especificaciones de Oportia
+
+Una ficha por función: qué hace, qué recibe, sus reglas, sus errores y qué pruebas la cubren. Se actualiza en la misma versión que cambia la función.
+
+| Función | Ficha | Última versión |
+|---|---|---|
+| Opi (copiloto) | [OPI.md](OPI.md) | 1.6.14 |
+
+Otros documentos:
+- [Arquitectura](../ARQUITECTURA.md)
+- [Revisión antes de 1.7.0](REVISION_PRE_1.7.0.md) (reglas de trabajo y hallazgos abiertos)
+- [Manual de usuario](../MANUAL_DE_USUARIO.md)
+
+## Plantilla de ficha
+
+```
+# <Función>
+## Qué hace
+## Entradas y salidas
+## Reglas
+## Errores y mensajes
+## Límites
+## Pruebas que la cubren
+## Historial
+```
+
+## Glosario
+
+| Término | Significado |
+|---|---|
+| Opi | El copiloto de Oportia (mascota y chat). |
+| IA gratuita | La IA de Oportia con la clave del servidor; tiene cupo diario. |
+| Clave propia | Clave de Gemini, OpenAI o Claude de la persona; sin cupo de Oportia. |
+| Logro STAR | Logro descrito como Situación, Tarea, Acción y Resultado. En la app: "Mis logros". |
+| Modo de Opi | `chat` (conversación), `entrevista` (simulación) o `mejorar_cv` (preguntas para completar el CV). |
+| Índice diario | Archivo con las ofertas del día, armado por GitHub Actions. |
+| Sin estado | La API no guarda datos de la persona entre peticiones. |

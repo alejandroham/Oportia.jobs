@@ -1,0 +1,54 @@
+# Revisión antes de 1.7.0
+
+Fecha: 3-dic-2026 · Base: `main` en 1.6.13 (`5ecb384`).
+
+## Reglas de trabajo desde ahora
+
+- **Clean code** con el skill [`ub-mode`](https://github.com/unclebob/ub-mode): primero que funcione (prueba que falla antes del cambio, el cambio más pequeño), después que quede bien (corregir la causa, no tapar el síntoma) y commits chicos que dicen por qué y cómo se probó.
+- **Cambios quirúrgicos:** no se refactoriza lo que funciona. Lo raro se anota aquí (sección "Hallazgos") y se decide aparte.
+- **Documentar siempre:** cada versión actualiza el diagrama de arquitectura y las especificaciones de lo que cambió, además de README y CHANGELOG.
+
+## Tamaño actual
+
+| Parte | Líneas (sin pruebas) | Archivo más grande |
+|---|---|---|
+| API (`backend/app`) | 12.588 | `main.py` (1.532 líneas, 73 rutas) |
+| App (`frontend/src`) | 19.699 | `api.ts` (832) |
+| Portal admin (`admin/src`) | 814 | — |
+
+Pruebas: 218 unitarias y 50 de punta a punta (frontend) y 276 del backend, todas en verde en 1.6.13.
+
+## Cómo funciona Opi hoy
+
+- La app llama a `POST /api/memory/chat` con tu perfil, preferencias e historial (últimos 20 mensajes). La IA responde en JSON: respuesta, respuestas rápidas y lo que aprendió (logros STAR, preferencias, propuesta de valor).
+- **Lo que Opi sabe de ti:** nombre, titular, años de experiencia, 8 habilidades, región, resumen ("ADN") y 5 preferencias. **No recibe tus cargos, empresas, logros, estudios, cursos ni lo que buscas.** Por eso no puede responder bien sobre tu experiencia.
+- Sin IA, Opi solo entiende pedidos de cambio al perfil ("agrega Excel a mis habilidades", 1.6.13).
+- Cupo de la IA gratuita: **15 consultas por persona al día**, 45 por IP y **500 en total al día** (`backend/app/agents/shared_ai.py`; Vercel no tiene variables que lo cambien).
+
+## Hallazgos (no se corrigen sin decisión)
+
+Estado: H-1 y H-2 **resueltos en 1.6.14**. El resto sigue abierto.
+
+| # | Hallazgo | Dónde | Efecto |
+|---|---|---|---|
+| H-1 ✅ 1.6.14 | Opi rechaza los mensajes que contienen "actua como" (sin tilde) como si fueran un intento de saltarse reglas. | `preference_learner.py`, lista `prohibited_intents` | "actua como entrevistador" recibe el mensaje de seguridad en vez de la simulación. También bloquea palabras como "hackathon" (contiene "hack"). |
+| H-2 ✅ 1.6.14 | Hay dos rutas de Opi: `/api/chat/opi` (sin uso) y `/api/memory/chat` (la que usa la app). La que se usa **no tiene** el límite por minuto (`ai_rate_limiter`); la que no se usa sí. | `main.py` | Con clave propia no hay freno por minuto en el chat. El cupo diario de la IA gratuita sí aplica. |
+| H-3 | Cuando preguntas por ofertas, Opi busca en la base del servidor, que en producción (sin estado) siempre está vacía. | `preference_learner.py`, `db.get_jobs()` | Opi nunca ve las ofertas de tu radar. |
+| H-4 | El cupo diario se cuenta en la memoria de cada instancia del servidor (pendiente DT-16, Redis). | `shared_ai.py` | Con varias instancias el cupo real puede ser mayor al anunciado. Subir a 50 lo amplifica. |
+| H-5 | Hay unas 13 rutas de la API que ni la app ni el portal usan (por ejemplo `/api/jobs/{id}/track`, `/api/jobs/batch-rank`, `/api/coach/interview-eval`, `/api/profile/import-linkedin`). | `main.py` | Código que mantener sin uso. Candidatas a quitar en una versión de limpieza. |
+| H-6 | La política de seguridad del navegador (CSP) sigue en modo "solo reportar"; el plan era activarla después del 27-nov. | `vercel.json` | Pendiente de decidir. |
+| H-7 | La copia principal (`Job-Search-All-IA`, rama `docs/1.6.0`) tiene 4 archivos sin guardar en git. | — | Trabajo tuyo pendiente; no lo toco. |
+| H-8 | Textos de Opi con jerga ("Fit Score", "ADN Profesional", "Propuesta de Valor Sintetizada"). | prompt y respuestas rápidas | Lenguaje poco claro para quien no es del área. |
+
+## Propuesta 1.6.14 (antes de 1.7.0)
+
+1. **Documentación base**
+   - `docs/ARQUITECTURA.md`: diagrama (Mermaid) de la app, la API en Vercel, Gemini, el índice diario en Supabase, GitHub Actions, el correo diario y el portal admin, con el recorrido de los datos y qué se guarda dónde.
+   - Portal de especificaciones en `docs/especificaciones/`: una ficha por función (qué hace, entradas, reglas, errores, pruebas que la cubren). Se empieza por Opi.
+2. **Opi**
+   - Conoce tu experiencia completa: cargos, empresas, fechas, logros, estudios, cursos, idiomas, lo que buscas y tus logros STAR guardados (con un tope de tamaño).
+   - **Modo mejorar CV:** hace preguntas concretas sobre lo que falta (logros sin números, cargos sin descripción) y propone cómo escribirlo.
+   - **Modo entrevistador:** "entrevístame para [cargo]" → Opi hace una pregunta a la vez, espera tu respuesta, te dice qué estuvo bien, qué falta y un ejemplo de respuesta basado en tu experiencia real.
+   - **Más personalidad:** cercano, directo, con humor ligero y español de Chile, sin jerga; mismas reglas de seguridad.
+   - **Cupo de 15 a 50 consultas por día por persona.**
+   - Corregir H-1 y H-2 porque afectan directamente lo anterior.
