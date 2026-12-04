@@ -1,6 +1,7 @@
 import type {
   CandidateProfile,
   UserPreferences,
+  OpiMode,
   JobPosting,
   JobSearchResponse,
   FitEvaluation,
@@ -384,7 +385,7 @@ export const api = {
     });
     return handleResponse(res, 'Error al reiniciar la memoria IA');
   },
-  chatMemory: async (message: string, history?: Array<{ role: 'user' | 'assistant'; content: string }>, profile?: CandidateProfile, preferences?: UserPreferences): Promise<{
+  chatMemory: async (message: string, history?: Array<{ role: 'user' | 'assistant'; content: string }>, profile?: CandidateProfile, preferences?: UserPreferences, mode?: OpiMode): Promise<{
     reply: string;
     has_new_story: boolean;
     new_story?: any;
@@ -392,12 +393,13 @@ export const api = {
     new_deal_breakers: string[];
     quick_replies?: string[];
     preferences: UserPreferences;
+    mode?: OpiMode;
   }> => {
     const llmHeaders = await getLLMHeaders();
     const res = await fetch(`${API_BASE}/memory/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...llmHeaders },
-      body: JSON.stringify({ message, history: history || [], profile, preferences })
+      body: JSON.stringify({ message, history: history || [], profile, preferences, mode })
     });
     // handleResponse conserva el código de error (ai_resting, consentimiento) e informa el cupo restante.
     return handleResponse(res, 'Error al comunicarse con Opi');

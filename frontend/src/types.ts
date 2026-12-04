@@ -163,6 +163,9 @@ export interface CareerInsights {
   note?: string | null;
 }
 
+/** 1.6.14: cómo conversa Opi. "entrevista" simula una entrevista; "mejorar_cv" pregunta por lo que falta en el CV. */
+export type OpiMode = 'chat' | 'entrevista' | 'mejorar_cv';
+
 export interface UserPreferences {
   target_roles: string[];
   preferred_locations: string[];

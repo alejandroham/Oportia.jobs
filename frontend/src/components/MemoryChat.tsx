@@ -17,7 +17,8 @@ import {
   Brain,
   ChevronDown
 } from 'lucide-react';
-import type { UserPreferences, LLMSettings } from '../types';
+import type { UserPreferences, LLMSettings, OpiMode } from '../types';
+import { currentOpiMode, OPI_MODE_BANNER } from '../utils/opiMode';
 import { api, getHumanErrorMessage, isAIBusyError, AI_BUSY_MESSAGE } from '../api';
 import { useToast } from './Toast';
 import { OpiAvatar } from './ui/OpiAvatar';
@@ -43,6 +44,8 @@ interface ChatMessage {
   /** Cambio al perfil propuesto por Opi; se guarda solo si la persona lo confirma. */
   profileChanges?: ProfileChange[];
   profileChangesStatus?: 'pending' | 'applied' | 'dismissed';
+  /** 1.6.14: modo en que respondió Opi (entrevista, mejorar CV o conversación). */
+  mode?: OpiMode;
 }
 
 interface MemoryChatProps {
@@ -98,6 +101,8 @@ export const MemoryChat: React.FC<MemoryChatProps> = ({
       '¡Hola! Soy Opi 👋\nPuedo ayudarte a encontrar oportunidades, analizar tu CV, preparar entrevistas y descubrir qué habilidades puedes desarrollar.\nTú decides qué hacer; yo te ayudo a organizar el camino.',
     timestamp: nowChatTime(),
     quickReplies: [
+      '🎤 Entrevístame para un cargo',
+      '📝 Hazme preguntas para mejorar mi CV',
       '🎯 Extraer logros STAR de mi CV',
       '📈 ¿Cómo subir mi compatibilidad con ofertas?',
       '💼 Ver ofertas top en mi Radar',
@@ -260,7 +265,7 @@ export const MemoryChat: React.FC<MemoryChatProps> = ({
     try {
       // Se envían el perfil y las preferencias del navegador: el servidor no guarda ni lee
       // "lo que Opi sabe de ti" en su disco (antes los mezclaba entre personas).
-      const res = await api.chatMemory(text, history, useAppStore.getState().profile ?? undefined, preferences ?? undefined);
+      const res = await api.chatMemory(text, history, useAppStore.getState().profile ?? undefined, preferences ?? undefined, currentOpiMode(messages));
 
       const assistantMsg: ChatMessage = {
         id: Math.random().toString(36).substring(2, 9),
@@ -268,6 +273,7 @@ export const MemoryChat: React.FC<MemoryChatProps> = ({
         content: res.reply,
         timestamp: nowChatTime(),
         quickReplies: res.quick_replies && res.quick_replies.length > 0 ? res.quick_replies : undefined,
+        mode: res.mode,
         learnedStory: res.new_story
           ? {
               title: res.new_story.title,
@@ -324,6 +330,8 @@ export const MemoryChat: React.FC<MemoryChatProps> = ({
   };
 
   const historyCount = messages.filter((m) => m.id !== 'welcome').length;
+  const activeMode = currentOpiMode(messages);
+  const modeBanner = activeMode === 'chat' ? null : OPI_MODE_BANNER[activeMode];
 
   return (
     <div className={`flex flex-col rounded-3xl bg-white/[0.85] dark:bg-ink-surface/85 border border-black/[0.06] dark:border-ink-border shadow-xl backdrop-blur-xl overflow-hidden ${className || 'h-[620px] max-h-[calc(100vh-200px)] min-h-[500px]'}`}>
@@ -642,6 +650,22 @@ export const MemoryChat: React.FC<MemoryChatProps> = ({
             </button>
           </div>
         ) : (
+          <>
+          {modeBanner && (
+            <div role="status" className="mb-2 flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-brand-50 dark:bg-brand-950/40 border border-brand-200/70 dark:border-brand-800/60 text-xs">
+              <span className="text-ink dark:text-gray-100">
+                <strong>{modeBanner.label}</strong> <span className="text-gray-600 dark:text-gray-300">{modeBanner.hint}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => handleSend(modeBanner.stop)}
+                disabled={isLoading}
+                className="shrink-0 min-h-[32px] px-3 rounded-lg font-semibold text-brand-700 dark:text-brand-300 hover:bg-brand-100 dark:hover:bg-brand-900/50 focus-visible:ring-2 focus-visible:ring-brand-500/40 focus-visible:outline-none cursor-pointer disabled:opacity-40"
+              >
+                {modeBanner.stop}
+              </button>
+            </div>
+          )}
           <div className="flex items-end space-x-2">
             <div className="relative flex-1">
               <textarea
@@ -679,6 +703,7 @@ export const MemoryChat: React.FC<MemoryChatProps> = ({
               <Send className="w-4 h-4" />
             </button>
           </div>
+          </>
         )}
       </div>
 
