@@ -67,7 +67,7 @@ flowchart LR
 | `agents/opi_context.py` | Opi: lo que sabe de la persona, modos (entrevista, mejorar CV) y filtro de seguridad. Funciones puras. |
 | `agents/profile_analyzer.py`, `cv_builder.py` | Lectura del CV y armado del CV adaptado. |
 | `agents/career_coach.py`, `interview_coach.py` | Brechas, cursos y preparación de entrevistas. |
-| `indexer/` | Índice diario de ofertas y correo con el resumen del día (lo ejecuta GitHub Actions). |
+| `indexer/` | Índice diario de ofertas y correo con el resumen del día. Lo ejecuta GitHub Actions; desde 1.6.17 lo inicia Vercel Cron a las 08:00 de Chile (`trigger.py`, `/api/cron/daily-index`). |
 | `scrapers/` | Búsqueda en vivo en portales permitidos. `chumi_it.py`: CHUMI-IT (solo índice). `jsonld.py`: lee ofertas con datos estructurados (schema.org). |
 | `privacy/` | Ocultar datos personales antes de la IA. |
 

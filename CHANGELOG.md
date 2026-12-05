@@ -5,6 +5,17 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ---
 
+## [1.6.17] - 2026-12-04 — *El correo diario a las 08:00*
+
+### 📬 Correo diario
+- **Llega a las 08:00 (entre 08:00 y 09:00), no entre las 10 y las 18.** La causa: la tarea programada de GitHub partió entre 6 y 12 horas tarde casi todos los días; GitHub no garantiza esa hora. Ahora la inicia **Vercel Cron** a las 08:00 de Chile (con cambio de horario incluido) y GitHub queda de respaldo, sin repetir el trabajo ni el correo si el índice del día ya existe.
+- **Requiere configurar una vez** `GITHUB_DISPATCH_TOKEN` y `CRON_SECRET` en Vercel (pasos en [Correo diario](docs/especificaciones/CORREO_DIARIO.md)). Sin ellas, todo sigue como antes.
+
+### ✅ Pruebas
+- Backend: `test_daily_trigger.py` (8).
+
+---
+
 ## [1.6.16] - 2026-12-04 — *Nueva fuente CHUMI-IT y correo diario con resumen*
 
 ### 🔎 Ofertas

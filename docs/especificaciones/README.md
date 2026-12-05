@@ -7,7 +7,7 @@ Una ficha por función: qué hace, qué recibe, sus reglas, sus errores y qué p
 | Opi (copiloto) | [OPI.md](OPI.md) | 1.6.14 |
 | Buscar empleo y Mis postulaciones | [POSTULACIONES.md](POSTULACIONES.md) | 1.6.15 |
 | Fuentes de ofertas e importar por enlace | [FUENTES.md](FUENTES.md) | 1.6.16 |
-| Correo diario | [CORREO_DIARIO.md](CORREO_DIARIO.md) | 1.6.16 |
+| Correo diario | [CORREO_DIARIO.md](CORREO_DIARIO.md) | 1.6.17 |
 
 Otros documentos:
 - [Arquitectura](../ARQUITECTURA.md)
