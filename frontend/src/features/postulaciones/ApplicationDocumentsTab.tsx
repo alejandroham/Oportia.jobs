@@ -14,7 +14,11 @@ import { ConflictDialog } from './ConflictDialog';
 import { findConflicts, ignoreConflict, type ExperienceConflict } from '../../utils/cvConflicts';
 import { useAppStore } from '../../state/useAppStore';
 import { Link } from 'react-router-dom';
-import { ShieldCheck, AlertTriangle } from 'lucide-react';
+import { ShieldCheck, AlertTriangle, AtSign } from 'lucide-react';
+import { ApplicationEmailPanel } from './ApplicationEmailPanel';
+
+/** 1.6.15: los tres documentos de una postulación. */
+export type ApplicationDoc = 'cv' | 'cover_letter' | 'email';
 
 interface ApplicationDocumentsTabProps {
   job: JobPosting;
@@ -22,6 +26,12 @@ interface ApplicationDocumentsTabProps {
   profile: CandidateProfile | null;
   onAdaptCv: (options?: CvOptions) => Promise<void>;
   isAdapting: boolean;
+  /** Documento a la vista (lo controla el detalle para que "Postular por correo" abra el correo). */
+  activeDoc?: ApplicationDoc;
+  onActiveDocChange?: (doc: ApplicationDoc) => void;
+  /** Pedido único de generar (botón "Próximo paso"): usa el mismo camino del botón (revisa fechas en conflicto). */
+  adaptRequested?: boolean;
+  onAdaptRequestHandled?: () => void;
 }
 
 export const ApplicationDocumentsTab: React.FC<ApplicationDocumentsTabProps> = ({
@@ -29,9 +39,15 @@ export const ApplicationDocumentsTab: React.FC<ApplicationDocumentsTabProps> = (
   application,
   profile,
   onAdaptCv,
-  isAdapting
+  isAdapting,
+  activeDoc: controlledDoc,
+  onActiveDocChange,
+  adaptRequested = false,
+  onAdaptRequestHandled
 }) => {
-  const [activeDoc, setActiveDoc] = useState<'cv' | 'cover_letter'>('cv');
+  const [ownDoc, setOwnDoc] = useState<ApplicationDoc>('cv');
+  const activeDoc = controlledDoc ?? ownDoc;
+  const setActiveDoc = (doc: ApplicationDoc) => (onActiveDocChange ? onActiveDocChange(doc) : setOwnDoc(doc));
   const [copiedLetter, setCopiedLetter] = useState(false);
   const letterRef = useRef<HTMLDivElement>(null);
   const toast = useToast();
@@ -65,6 +81,12 @@ export const ApplicationDocumentsTab: React.FC<ApplicationDocumentsTabProps> = (
     }
     void onAdaptCv(cvOptions);
   };
+  useEffect(() => {
+    if (!adaptRequested) return;
+    onAdaptRequestHandled?.();
+    adapt();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [adaptRequested]);
   const resolveNext = (remaining: ExperienceConflict[]) => {
     setConflicts(remaining);
     if (!remaining.length) void onAdaptCv(cvOptions);
@@ -106,7 +128,7 @@ export const ApplicationDocumentsTab: React.FC<ApplicationDocumentsTabProps> = (
             }`}
           >
             <FileText className="w-3.5 h-3.5" />
-            <span>CV Adaptado</span>
+            <span>CV adaptado</span>
           </button>
           <button
             type="button"
@@ -118,7 +140,19 @@ export const ApplicationDocumentsTab: React.FC<ApplicationDocumentsTabProps> = (
             }`}
           >
             <Mail className="w-3.5 h-3.5" />
-            <span>Carta de Presentación</span>
+            <span>Carta</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveDoc('email')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition ${
+              activeDoc === 'email'
+                ? 'bg-brand-600 text-white shadow-xs'
+                : 'text-gray-600 dark:text-gray-300 hover:text-gray-900'
+            }`}
+          >
+            <AtSign className="w-3.5 h-3.5" />
+            <span>Correo</span>
           </button>
         </div>
 
@@ -206,7 +240,9 @@ export const ApplicationDocumentsTab: React.FC<ApplicationDocumentsTabProps> = (
       {tailoredMarkdown && !isAdapting && <QuickFeedback moment="cv_adaptado" question="¿Te sirvió el CV adaptado?" />}
 
       {/* Contenido según pestaña */}
-      {activeDoc === 'cv' ? (
+      {activeDoc === 'email' ? (
+        <ApplicationEmailPanel job={job} profile={profile} />
+      ) : activeDoc === 'cv' ? (
         profile ? (
           <CvPreview
             profile={profile}

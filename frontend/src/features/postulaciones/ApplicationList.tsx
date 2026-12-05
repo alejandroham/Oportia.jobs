@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { addedLabel } from '../../utils/applications';
 import type { JobPosting } from '../../types';
 import { Search, Building2, MapPin, ChevronRight, Bookmark } from 'lucide-react';
 import { ExpiryBadge } from '../../components/ui/ExpiryBadge';
@@ -101,7 +102,10 @@ export const ApplicationList: React.FC<ApplicationListProps> = ({
                   {job.fit_score !== undefined && job.fit_score !== null && <FitScoreBadge score={job.fit_score} size="sm" />}
                 </div>
                 <div className="flex items-center justify-between text-xs text-ink-muted pt-2 mt-1 border-t border-gray-100 dark:border-ink-border/80">
-                  <span className="truncate">{job.location || 'Chile'}</span>
+                  <span className="truncate">
+                    {job.location || 'Chile'}
+                    {addedLabel(job.tracked_at) && <> · {addedLabel(job.tracked_at)}</>}
+                  </span>
                   <ChevronRight className="w-3.5 h-3.5 text-ink-muted" />
                 </div>
               </button>

@@ -22,4 +22,10 @@ describe('resumen y contacto de la oferta', () => {
     expect(c.applyUrl).toBe('https://www.empleospublicos.cl/x');
     expect(c.emails).toEqual(['a@b.cl']);
   });
+
+  it('incluye el correo guardado en la postulación, sin repetirlo', () => {
+    const c = jobContact({ description: 'Escribe a seleccion@clinica.cl', url: '', source: 'manual', contact_email: 'Seleccion@clinica.cl' });
+    expect(c.emails).toEqual(['seleccion@clinica.cl']);
+    expect(jobContact({ description: 'sin correo', url: '', source: 'manual', contact_email: 'rrhh@x.cl' }).emails).toEqual(['rrhh@x.cl']);
+  });
 });

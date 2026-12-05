@@ -11,6 +11,7 @@ import { api, isAINotConnectedError, isAIBusyError, getHumanErrorMessage, AI_BUS
 import { useToast } from '../../components/Toast';
 import { useFitRanking } from '../../state/useFitRanking';
 import { StaleFitBanner } from '../../components/ui/StaleFitBanner';
+import { sortByRecentlyAdded } from '../../utils/applications';
 
 interface ApplicationsPageProps {
   jobs: JobPosting[];
@@ -38,7 +39,8 @@ export const ApplicationsPage: React.FC<ApplicationsPageProps> = ({
 
   // Consideramos postulaciones a todas las ofertas que no están solo en estado 'discovered'
   const trackedJobs = useMemo(() => {
-    return jobs.filter((j) => j.status && j.status !== 'discovered');
+    // 1.6.15: lo último que agregaste (importada, pegada o guardada) queda arriba.
+    return sortByRecentlyAdded(jobs.filter((j) => j.status && j.status !== 'discovered'));
   }, [jobs]);
 
   // Porcentajes de compatibilidad calculados con un perfil anterior (cambió tu experiencia o lo que Opi sabe de ti).

@@ -4,6 +4,9 @@ import { ApplicationDocumentsTab } from './ApplicationDocumentsTab';
 import { ApplicationInterviewTab } from './ApplicationInterviewTab';
 import { ApplicationTimelineTab } from './ApplicationTimelineTab';
 import { OfferSummary } from './OfferSummary';
+import { NextStepCard } from './NextStepCard';
+import type { ApplicationDoc } from './ApplicationDocumentsTab';
+import { nextStep } from '../../utils/applications';
 import { ArrowLeft, ExternalLink, Trash2, Building2, MapPin, Sparkles, CheckCircle2 } from 'lucide-react';
 import { ExpiryBadge } from '../../components/ui/ExpiryBadge';
 import { FitScoreBadge } from '../shared/FitScoreBadge';
@@ -50,6 +53,10 @@ export const ApplicationDetail: React.FC<ApplicationDetailProps> = ({
   isAdapting
 }) => {
   const [activeTab, setActiveTab] = useState<'docs' | 'interview' | 'timeline'>('docs');
+  const [activeDoc, setActiveDoc] = useState<ApplicationDoc>('cv');
+  const [adaptRequested, setAdaptRequested] = useState(false);
+  const hasDocs = Boolean(application || job.tailored_cv_markdown);
+  const next = nextStep(job, hasDocs);
   const [showOutcomeDialog, setShowOutcomeDialog] = useState(false);
   const [outcomeReason, setOutcomeReason] = useState('');
   const [outcomeFeedback, setOutcomeFeedback] = useState('');
@@ -236,6 +243,17 @@ export const ApplicationDetail: React.FC<ApplicationDetailProps> = ({
         </div>
       </div>
 
+      {/* 1.6.15: qué hacer ahora, con su botón (antes había que buscarlo entre pestañas). */}
+      <NextStepCard
+        next={next}
+        offerUrl={safeExternalUrl(job.url)}
+        isAdapting={isAdapting}
+        onAdapt={() => { setActiveTab('docs'); setActiveDoc('cv'); setAdaptRequested(true); }}
+        onShowEmail={() => { setActiveTab('docs'); setActiveDoc('email'); }}
+        onMarkSent={() => void handleStatusChange('applied')}
+        onPrepareInterview={() => setActiveTab('interview')}
+      />
+
       {/* Resumen de la oferta: empresa, datos clave y cómo postular (plegable) */}
       <OfferSummary key={job.id} job={job} />
 
@@ -248,7 +266,7 @@ export const ApplicationDetail: React.FC<ApplicationDetailProps> = ({
             activeTab === 'docs' ? 'border-[#20A88A] text-brand-700' : 'border-transparent text-gray-500 hover:text-gray-800'
           } dark:text-brand-300`}
         >
-          1. Documentos (CV y Carta)
+          Documentos (CV, carta y correo)
         </button>
         <button
           type="button"
@@ -257,7 +275,7 @@ export const ApplicationDetail: React.FC<ApplicationDetailProps> = ({
             activeTab === 'interview' ? 'border-[#20A88A] text-brand-700' : 'border-transparent text-gray-500 hover:text-gray-800'
           } dark:text-brand-300`}
         >
-          2. Preparar entrevista
+          Preparar entrevista
         </button>
         <button
           type="button"
@@ -266,7 +284,7 @@ export const ApplicationDetail: React.FC<ApplicationDetailProps> = ({
             activeTab === 'timeline' ? 'border-[#20A88A] text-brand-700' : 'border-transparent text-gray-500 hover:text-gray-800'
           } dark:text-brand-300`}
         >
-          3. Historial y notas
+          Historial y notas
         </button>
       </div>
 
@@ -278,6 +296,10 @@ export const ApplicationDetail: React.FC<ApplicationDetailProps> = ({
           profile={profile}
           onAdaptCv={onAdaptCv}
           isAdapting={isAdapting}
+          activeDoc={activeDoc}
+          onActiveDocChange={setActiveDoc}
+          adaptRequested={adaptRequested}
+          onAdaptRequestHandled={() => setAdaptRequested(false)}
         />
       )}
 

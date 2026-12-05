@@ -38,9 +38,10 @@ export interface JobContact {
   sourceLabel: string;
 }
 
-export function jobContact(job: Pick<JobPosting, 'description' | 'url' | 'source'>): JobContact {
+export function jobContact(job: Pick<JobPosting, 'description' | 'url' | 'source' | 'contact_email'>): JobContact {
+  // 1.6.15: el correo que la persona guardó en la postulación (pestaña Correo) también cuenta.
   return {
-    emails: contactEmails(job.description),
+    emails: contactEmails([job.contact_email, job.description].filter(Boolean).join(' ')),
     applyUrl: safeExternalUrl(job.url),
     sourceLabel: getSourceLabel(job.source)
   };
