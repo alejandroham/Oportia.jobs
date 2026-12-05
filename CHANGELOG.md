@@ -5,6 +5,21 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ---
 
+## [1.6.18] - 2026-12-05 — *Seguridad: dependencias y política del navegador*
+
+### 🔒 Seguridad
+- **H-13 resuelto:** las 2 alertas de GitHub venían de versiones mínimas de Python que permitían versiones con fallas conocidas. Mínimos nuevos: `pypdf` 6.21.4 (lectura de CV en PDF), `python-multipart` 0.0.31 (subida de archivos), `python-dotenv` 1.2.2 y `pytest` 9.0.3.
+- **H-6 resuelto:** la política de seguridad del navegador (CSP) pasa de "solo reportar" a **bloquear**: solo se ejecutan los scripts de Oportia, la app solo se conecta con su propia API y nadie puede mostrar Oportia dentro de otra página. Comprobado con las 52 pruebas de punta a punta sobre el build con la política activa: ninguna violación de la app.
+- Herramienta para repetir esa comprobación: `frontend/csp-check.config.ts` (pasos en [Seguridad](docs/especificaciones/SEGURIDAD.md)).
+
+### 📚 Documentación
+- Ficha nueva: [Seguridad](docs/especificaciones/SEGURIDAD.md). Hallazgo H-14 (paquetes de pruebas en producción).
+
+### ✅ Comprobado
+- El correo diario de hoy partió a las 08:07 de Chile (1.6.17 funcionando).
+
+---
+
 ## [1.6.17] - 2026-12-04 — *El correo diario a las 08:00*
 
 ### 📬 Correo diario

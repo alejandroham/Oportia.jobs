@@ -27,7 +27,7 @@ Pruebas: 218 unitarias y 50 de punta a punta (frontend) y 276 del backend, todas
 
 ## Hallazgos (no se corrigen sin decisión)
 
-Estado: H-1 y H-2 **resueltos en 1.6.14**. H-9 a H-11 encontrados en 1.6.15; H-12 y H-13 en 1.6.16. El resto sigue abierto.
+Estado: H-1 y H-2 **resueltos en 1.6.14**. H-9 a H-11 encontrados en 1.6.15; H-12 y H-13 en 1.6.16. H-6 y H-13 **resueltos en 1.6.18**; H-14 encontrado en 1.6.18. El resto sigue abierto.
 
 | # | Hallazgo | Dónde | Efecto |
 |---|---|---|---|
@@ -36,13 +36,14 @@ Estado: H-1 y H-2 **resueltos en 1.6.14**. H-9 a H-11 encontrados en 1.6.15; H-1
 | H-3 | Cuando preguntas por ofertas, Opi busca en la base del servidor, que en producción (sin estado) siempre está vacía. | `preference_learner.py`, `db.get_jobs()` | Opi nunca ve las ofertas de tu radar. |
 | H-4 | El cupo diario se cuenta en la memoria de cada instancia del servidor (pendiente DT-16, Redis). | `shared_ai.py` | Con varias instancias el cupo real puede ser mayor al anunciado. Subir a 50 lo amplifica. |
 | H-5 | Hay unas 13 rutas de la API que ni la app ni el portal usan (por ejemplo `/api/jobs/{id}/track`, `/api/jobs/batch-rank`, `/api/coach/interview-eval`, `/api/profile/import-linkedin`). | `main.py` | Código que mantener sin uso. Candidatas a quitar en una versión de limpieza. |
-| H-6 | La política de seguridad del navegador (CSP) sigue en modo "solo reportar"; el plan era activarla después del 27-nov. | `vercel.json` | Pendiente de decidir. |
+| H-6 ✅ 1.6.18 | La política de seguridad del navegador (CSP) sigue en modo "solo reportar"; el plan era activarla después del 27-nov. | `vercel.json` | Pendiente de decidir. |
 | H-7 | La copia principal (`Job-Search-All-IA`, rama `docs/1.6.0`) tiene 4 archivos sin guardar en git. | — | Trabajo tuyo pendiente; no lo toco. |
 | H-9 | El estado `applied_no_response` se muestra como "Guardada" aunque su nombre dice "postulada sin respuesta". | `types.ts`, etiquetas de estado | Confunde al leer el código; para la persona se ve bien. |
 | H-10 | `email_subject` y `email_body` solo los usaba el `db.py` antiguo (con estado). Desde 1.6.15 los usa la pestaña Correo en el navegador. | `types.ts`, `db.py` | Campo con dos dueños; al limpiar `db.py` no borrarlos. |
 | H-11 | "Postular" desde Buscar empleo (`handleApplyToJob`) conserva la fecha antigua de seguimiento si la oferta ya estaba guardada. | `JobSearchPage.tsx` | Esa oferta no sube al primer lugar. Se dejó así a propósito (cambio no pedido). |
 | H-12 | La clase `ChileTrabajosСraper` tiene una «С» del alfabeto ruso (U+0421) en vez de la «C» latina. | `chile_portals.py`, `build.py`, `test_daily_index.py` | Funciona porque todos copian el mismo nombre; escribirlo a mano da error. Renombrar es un cambio chico, pero toca 3 archivos. |
-| H-13 | GitHub avisa 2 vulnerabilidades en dependencias de main (1 crítica, 1 alta). `npm audit` da 0 en `frontend` y `admin`, así que probablemente son mínimos de versión de Python (`requirements.txt`, p. ej. `python-multipart>=0.0.9`). | `requirements.txt`, `backend/requirements.txt` | Ver el detalle en GitHub → Security → Dependabot (requiere tu sesión) y subir los mínimos. |
+| H-13 ✅ 1.6.18 | GitHub avisa 2 vulnerabilidades en dependencias de main (1 crítica, 1 alta). `npm audit` da 0 en `frontend` y `admin`, así que probablemente son mínimos de versión de Python (`requirements.txt`, p. ej. `python-multipart>=0.0.9`). | `requirements.txt`, `backend/requirements.txt` | Ver el detalle en GitHub → Security → Dependabot (requiere tu sesión) y subir los mínimos. |
+| H-14 | El `requirements.txt` de la raíz (el que instala Vercel) incluye `pytest` y `pytest-asyncio`, que solo sirven para pruebas. | `requirements.txt` | Paquetes de más en producción (tamaño y superficie de ataque). Se puede separar en `requirements-dev.txt`; toca CI. |
 | H-8 | Textos de Opi con jerga ("Fit Score", "ADN Profesional", "Propuesta de Valor Sintetizada"). | prompt y respuestas rápidas | Lenguaje poco claro para quien no es del área. |
 
 ## Propuesta 1.6.14 (antes de 1.7.0)

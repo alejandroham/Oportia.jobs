@@ -8,6 +8,7 @@ Una ficha por función: qué hace, qué recibe, sus reglas, sus errores y qué p
 | Buscar empleo y Mis postulaciones | [POSTULACIONES.md](POSTULACIONES.md) | 1.6.15 |
 | Fuentes de ofertas e importar por enlace | [FUENTES.md](FUENTES.md) | 1.6.16 |
 | Correo diario | [CORREO_DIARIO.md](CORREO_DIARIO.md) | 1.6.17 |
+| Seguridad (dependencias y CSP) | [SEGURIDAD.md](SEGURIDAD.md) | 1.6.18 |
 
 Otros documentos:
 - [Arquitectura](../ARQUITECTURA.md)
@@ -40,4 +41,5 @@ Otros documentos:
 | Índice diario | Archivo con las ofertas del día, armado por GitHub Actions. |
 | Próximo paso | Tarjeta de cada postulación con la etapa (Documentos · Enviar · Seguimiento) y el botón de lo que toca hacer. |
 | Datos estructurados | Bloque `JobPosting` (schema.org) que muchos sitios publican con los datos de la oferta. |
+| CSP | Política de seguridad del navegador: qué scripts, estilos y conexiones acepta la página. |
 | Sin estado | La API no guarda datos de la persona entre peticiones. |
