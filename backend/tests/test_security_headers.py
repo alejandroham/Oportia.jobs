@@ -20,11 +20,12 @@ def test_headers_apply_to_every_path_including_api():
     assert h["Referrer-Policy"] == "strict-origin-when-cross-origin"
 
 
-def test_csp_starts_report_only_and_covers_what_the_app_loads():
+def test_csp_is_enforced_and_covers_what_the_app_loads():
+    # 1.6.18 (H-6): después del periodo de solo informe, la política bloquea (ver docs/especificaciones/SEGURIDAD.md).
     h = _security_route()
-    assert "Content-Security-Policy" not in h, "la primera semana va en modo solo informe"
+    assert "Content-Security-Policy-Report-Only" not in h
     csp = dict(
-        (part.split(" ", 1) + [""])[:2] for part in (p.strip() for p in h["Content-Security-Policy-Report-Only"].split(";"))
+        (part.split(" ", 1) + [""])[:2] for part in (p.strip() for p in h["Content-Security-Policy"].split(";"))
     )
     assert csp["default-src"] == "'self'"
     assert csp["script-src"] == "'self'"                     # sin scripts externos ni en línea
