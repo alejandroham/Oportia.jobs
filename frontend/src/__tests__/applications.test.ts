@@ -60,12 +60,14 @@ describe('buildApplicationEmail', () => {
 });
 
 describe('addedLabel', () => {
-  const now = new Date('2026-12-04T15:00:00-03:00');
+  // Fechas locales: el resultado no depende de la zona horaria de la máquina (CI corre en UTC).
+  const now = new Date(2026, 11, 4, 15, 0);
+  const local = (month: number, day: number, hour: number) => new Date(2026, month - 1, day, hour).toISOString();
   it('dice cuándo la agregaste, en palabras simples', async () => {
     const { addedLabel } = await import('../utils/applications');
-    expect(addedLabel('2026-12-04T09:00:00-03:00', now)).toBe('Agregada hoy');
-    expect(addedLabel('2026-12-03T22:00:00-03:00', now)).toBe('Agregada ayer');
-    expect(addedLabel('2026-11-30T10:00:00-03:00', now)).toBe('Agregada hace 4 días');
+    expect(addedLabel(local(12, 4, 9), now)).toBe('Agregada hoy');
+    expect(addedLabel(local(12, 3, 22), now)).toBe('Agregada ayer');
+    expect(addedLabel(local(11, 30, 10), now)).toBe('Agregada hace 4 días');
     expect(addedLabel(undefined, now)).toBe('');
   });
 });
