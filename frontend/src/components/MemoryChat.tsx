@@ -27,6 +27,7 @@ import { SharedAICard } from './settings/SharedAICard';
 import { saveClientStore, getClientStore } from '../utils/storage';
 import { parseProfileCommand, describeChange, applyProfileChanges, applyPreferenceChanges, isPreferenceChange, type ProfileChange } from '../utils/profileCommands';
 import { formatChatTime, nowChatTime } from '../utils/format';
+import { interviewEnded, interviewStartMessage, type InterviewJob } from '../utils/opiInterview';
 
 interface ChatMessage {
   id: string;
@@ -54,7 +55,12 @@ interface MemoryChatProps {
   llmSettings?: LLMSettings | null;
   onOpenSettings?: () => void;
   className?: string;
+  /** 1.6.19: "Preparar entrevista" en una postulación; Opi parte entrevistando para esa oferta. */
+  startInterviewFor?: InterviewJob | null;
+  onInterviewStarted?: () => void;
 }
+
+const CHAT_JOB_KEY = 'oportia_chat_job';
 
 const ACTIONABLE_SUGGESTIONS = [
   {
@@ -89,7 +95,9 @@ export const MemoryChat: React.FC<MemoryChatProps> = ({
   onPreferencesUpdated,
   llmSettings,
   onOpenSettings,
-  className
+  className,
+  startInterviewFor,
+  onInterviewStarted
 }) => {
   const toast = useToast();
   const hasKey = Boolean(llmSettings?.has_active_key);
@@ -115,6 +123,9 @@ export const MemoryChat: React.FC<MemoryChatProps> = ({
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [showScrollBottomBtn, setShowScrollBottomBtn] = useState(false);
+  // Oferta de la entrevista en curso: se envía a Opi en cada mensaje hasta que la entrevista termina.
+  const [activeJob, setActiveJob] = useState<InterviewJob | null>(null);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
 
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -122,13 +133,20 @@ export const MemoryChat: React.FC<MemoryChatProps> = ({
 
   // Restore persistent conversation history from sovereign client storage
   useEffect(() => {
+    // 1.6.19: si el efecto se desmonta antes de leer (React lo monta dos veces en desarrollo), esa lectura
+    // tardía ya no pisa lo que se escribió después (p. ej. la oferta de una entrevista recién iniciada).
+    let cancelled = false;
     getClientStore<ChatMessage[]>('oportia_chat_history').then(async (cached) => {
       const history = (cached && cached.length > 0)
         ? cached
         : await getClientStore<ChatMessage[]>('nexus_chat_history');
+      const storedJob = await getClientStore<InterviewJob>(CHAT_JOB_KEY);
+      if (cancelled) return;
       if (history && Array.isArray(history) && history.length > 0) {
         setMessages(history);
       }
+      setActiveJob(storedJob || null);
+      setHistoryLoaded(true);
       // On initial load, set internal scroll to bottom instantly WITHOUT scrolling the whole browser page
       setTimeout(() => {
         if (chatContainerRef.current) {
@@ -137,6 +155,9 @@ export const MemoryChat: React.FC<MemoryChatProps> = ({
         isFirstLoadRef.current = false;
       }, 100);
     });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const scrollToBottom = (behavior: ScrollBehavior = 'smooth') => {
@@ -167,8 +188,14 @@ export const MemoryChat: React.FC<MemoryChatProps> = ({
     }
   }, [messages, isLoading]);
 
+  const rememberJob = (job: InterviewJob | null) => {
+    setActiveJob(job);
+    saveClientStore(CHAT_JOB_KEY, job);
+  };
+
   const handleClearHistory = async () => {
     setMessages([DEFAULT_WELCOME_MESSAGE]);
+    rememberJob(null);
     await saveClientStore('oportia_chat_history', [DEFAULT_WELCOME_MESSAGE]);
     toast.info('Historial y contexto del chat reiniciados');
   };
@@ -201,7 +228,7 @@ export const MemoryChat: React.FC<MemoryChatProps> = ({
     saveClientStore('oportia_chat_history', next);
   };
 
-  const handleSend = async (textToSend?: string) => {
+  const handleSend = async (textToSend?: string, interviewFor?: InterviewJob) => {
     // "Agrega X a mis habilidades", "tengo un diplomado en…", "hablo inglés…": se resuelve aquí,
     // sin IA, y Opi pide confirmación antes de modificar el perfil.
     const commandText = (textToSend || inputValue).trim();
@@ -265,7 +292,12 @@ export const MemoryChat: React.FC<MemoryChatProps> = ({
     try {
       // Se envían el perfil y las preferencias del navegador: el servidor no guarda ni lee
       // "lo que Opi sabe de ti" en su disco (antes los mezclaba entre personas).
-      const res = await api.chatMemory(text, history, useAppStore.getState().profile ?? undefined, preferences ?? undefined, currentOpiMode(messages));
+      const job = interviewFor ?? activeJob ?? undefined;
+      const res = await api.chatMemory(
+        text, history, useAppStore.getState().profile ?? undefined, preferences ?? undefined,
+        interviewFor ? 'entrevista' : currentOpiMode(messages), job
+      );
+      if (job && interviewEnded(res.mode)) rememberJob(null);
 
       const assistantMsg: ChatMessage = {
         id: Math.random().toString(36).substring(2, 9),
@@ -328,6 +360,15 @@ export const MemoryChat: React.FC<MemoryChatProps> = ({
       setIsLoading(false);
     }
   };
+
+  // 1.6.19: al llegar desde "Preparar entrevista", Opi parte solo (cuando ya cargó el historial y hay IA).
+  useEffect(() => {
+    if (!startInterviewFor || !historyLoaded || !hasKey || isLoading) return;
+    rememberJob(startInterviewFor);
+    onInterviewStarted?.();
+    void handleSend(interviewStartMessage(startInterviewFor), startInterviewFor);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startInterviewFor, historyLoaded, hasKey]);
 
   const historyCount = messages.filter((m) => m.id !== 'welcome').length;
   const activeMode = currentOpiMode(messages);
@@ -654,7 +695,11 @@ export const MemoryChat: React.FC<MemoryChatProps> = ({
           {modeBanner && (
             <div role="status" className="mb-2 flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-brand-50 dark:bg-brand-950/40 border border-brand-200/70 dark:border-brand-800/60 text-xs">
               <span className="text-ink dark:text-gray-100">
-                <strong>{modeBanner.label}</strong> <span className="text-gray-600 dark:text-gray-300">{modeBanner.hint}</span>
+                <strong>{modeBanner.label}</strong>
+                {activeMode === 'entrevista' && activeJob && (
+                  <span className="font-semibold"> · {activeJob.title} en {activeJob.company}</span>
+                )}{' '}
+                <span className="text-gray-600 dark:text-gray-300">{modeBanner.hint}</span>
               </span>
               <button
                 type="button"

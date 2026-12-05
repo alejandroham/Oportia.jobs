@@ -146,6 +146,8 @@ interface AppState {
   }) => Promise<void>;
 }
 
+let sharedAIRequest: Promise<void> | null = null;
+
 export const useAppStore = create<AppState>((set, get) => ({
   profile: null,
   preferences: null,
@@ -367,19 +369,25 @@ export const useAppStore = create<AppState>((set, get) => ({
     );
   },
 
-  refreshSharedAI: async () => {
-    try {
-      const backend = await api.getSettings();
-      set((state) => ({
-        settings: deriveAISettings({
-          ...state.settings,
-          available_models: backend?.available_models || state.settings.available_models,
-          shared_ai: backend?.shared_ai
-        })
-      }));
-    } catch {
-      /* sin backend: se mantiene el estado local */
-    }
+  refreshSharedAI: () => {
+    // 1.6.19: initStore, App y la tarjeta de IA gratuita lo piden casi a la vez al abrir; comparten una llamada.
+    sharedAIRequest ??= (async () => {
+      try {
+        const backend = await api.getSettings();
+        set((state) => ({
+          settings: deriveAISettings({
+            ...state.settings,
+            available_models: backend?.available_models || state.settings.available_models,
+            shared_ai: backend?.shared_ai
+          })
+        }));
+      } catch {
+        /* sin backend: se mantiene el estado local */
+      } finally {
+        sharedAIRequest = null;
+      }
+    })();
+    return sharedAIRequest;
   },
 
   setActiveTab: (tab) => {

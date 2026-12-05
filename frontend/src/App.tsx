@@ -21,6 +21,8 @@ import { useFeedbackStore } from './state/useFeedbackStore';
 import { addUsageMinute, markPrompted, shouldPrompt } from './utils/feedbackPrompt';
 import { Footer } from './components/Footer';
 import { MemoryChat } from './components/MemoryChat';
+import { OPI_INTERVIEW_EVENT, type InterviewJob } from './utils/opiInterview';
+import { shouldCheckLegacyExport, markLegacyExportChecked } from './utils/legacyExport';
 import { OpiAvatar } from './components/ui/OpiAvatar';
 import { X } from 'lucide-react';
 import { useToast } from './components/Toast';
@@ -90,6 +92,16 @@ export function App() {
   } = useAppStore();
 
   const [isOpiChatOpen, setIsOpiChatOpen] = useState<boolean>(false);
+  // 1.6.19: oferta para la que se pidió "Preparar entrevista"; Opi la toma al abrirse.
+  const [opiInterviewJob, setOpiInterviewJob] = useState<InterviewJob | null>(null);
+  useEffect(() => {
+    const open = (e: Event) => {
+      setOpiInterviewJob((e as CustomEvent<InterviewJob>).detail);
+      setIsOpiChatOpen(true);
+    };
+    window.addEventListener(OPI_INTERVIEW_EVENT, open);
+    return () => window.removeEventListener(OPI_INTERVIEW_EVENT, open);
+  }, []);
   const hasCv = hasCvLoaded(profile);
   const isLandingVisible =
     !isLoading && (location.pathname === '/conoce-oportia' || (location.pathname === '/' && !hasCompletedOnboarding));
@@ -147,8 +159,7 @@ export function App() {
       // 1.6.13 (QA-031): el estado de la IA gratuita se pide al abrir la app (antes, al entrar a Ajustes),
       // así la tarjeta de Ajustes ya tiene su contenido y no desplaza la página.
       void useAppStore.getState().refreshSharedAI();
-      const currentProfile = useAppStore.getState().profile;
-      if (!currentProfile || !currentProfile.name || currentProfile.name.trim().toLowerCase() === 'candidato') {
+      if (shouldCheckLegacyExport(useAppStore.getState().profile)) {
         try {
           const legacy = await api.checkLegacyExport();
           if (legacy?.found && legacy.profile) {
@@ -161,6 +172,7 @@ export function App() {
             });
             toast.info('Se migraron tus datos previos del equipo al almacenamiento seguro del navegador.');
           }
+          markLegacyExportChecked();
         } catch (e) {
           console.warn('Error al verificar exportación legacy:', e);
         }
@@ -409,6 +421,8 @@ export function App() {
                     navigate('/ajustes');
                   }}
                   className="h-full flex-1 min-h-0"
+                  startInterviewFor={opiInterviewJob}
+                  onInterviewStarted={() => setOpiInterviewJob(null)}
                 />
               </div>
             </div>

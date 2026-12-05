@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { JobPosting, CandidateProfile, ApplicationDraft, TrackingHistoryEvent, CvOptions } from '../../types';
 import { ApplicationDocumentsTab } from './ApplicationDocumentsTab';
 import { ApplicationInterviewTab } from './ApplicationInterviewTab';
@@ -14,6 +14,7 @@ import { useAppStore } from '../../state/useAppStore';
 import { api } from '../../api';
 import { safeExternalUrl } from '../../utils/jobSource';
 import { useToast } from '../../components/Toast';
+import { openOpiInterview } from '../../utils/opiInterview';
 import { Dialog } from '../../components/ui/Dialog';
 import { Button } from '../../components/ui/Button';
 import { useConfirm } from '../../components/ui/useConfirm';
@@ -27,6 +28,7 @@ interface ApplicationDetailProps {
   onDeleteJob: (jobId: string) => Promise<void>;
   onAdaptCv: (options?: CvOptions) => Promise<void>;
   isAdapting: boolean;
+  initialTab?: 'docs' | 'interview' | 'timeline';
 }
 
 
@@ -50,9 +52,14 @@ export const ApplicationDetail: React.FC<ApplicationDetailProps> = ({
   onUpdateJob,
   onDeleteJob,
   onAdaptCv,
-  isAdapting
+  isAdapting,
+  initialTab = 'docs'
 }) => {
-  const [activeTab, setActiveTab] = useState<'docs' | 'interview' | 'timeline'>('docs');
+  const [activeTab, setActiveTab] = useState<'docs' | 'interview' | 'timeline'>(initialTab);
+  // 1.6.19: al llegar desde "Preparar entrevista" en Inicio, la postulación puede estar ya abierta.
+  useEffect(() => {
+    if (initialTab === 'interview') setActiveTab('interview');
+  }, [initialTab, job.id]);
   const [activeDoc, setActiveDoc] = useState<ApplicationDoc>('cv');
   const [adaptRequested, setAdaptRequested] = useState(false);
   const hasDocs = Boolean(application || job.tailored_cv_markdown);
@@ -251,7 +258,11 @@ export const ApplicationDetail: React.FC<ApplicationDetailProps> = ({
         onAdapt={() => { setActiveTab('docs'); setActiveDoc('cv'); setAdaptRequested(true); }}
         onShowEmail={() => { setActiveTab('docs'); setActiveDoc('email'); }}
         onMarkSent={() => void handleStatusChange('applied')}
-        onPrepareInterview={() => setActiveTab('interview')}
+        onPrepareInterview={() => {
+          // 1.6.19: antes solo cambiaba de pestaña (parecía no hacer nada). Ahora abre a Opi con esta oferta.
+          setActiveTab('interview');
+          openOpiInterview(job);
+        }}
       />
 
       {/* Resumen de la oferta: empresa, datos clave y cómo postular (plegable) */}

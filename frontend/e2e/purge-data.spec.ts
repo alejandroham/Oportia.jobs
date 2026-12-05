@@ -37,7 +37,9 @@ test('borrar todo pide confirmar sin respaldo y vuelve a la portada limpia', asy
     return { keys, profile, clientId };
   });
   expect(left.profile).toBeNull();
-  expect(left.keys).toEqual(['oportia_theme']); // solo se conserva el tema
+  // Solo se conserva el tema. 1.6.19: al volver a abrir, la app anota que ya revisó la migración antigua
+  // (no es un dato personal; evita repetir esa consulta en cada visita).
+  expect(left.keys.filter((k) => k !== 'oportia_legacy_export_checked')).toEqual(['oportia_theme']);
   expect(left.clientId).not.toBe('id-anterior'); // el identificador anónimo del cupo de IA es nuevo
   // La guía parte de cero y su primer paso es "Conecta la IA (opcional)".
   await page.getByRole('button', { name: 'Comenzar', exact: true }).click();

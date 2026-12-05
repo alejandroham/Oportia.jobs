@@ -10,6 +10,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api, isAINotConnectedError, isAIBusyError, getHumanErrorMessage, AI_BUSY_MESSAGE } from '../../api';
 import { useToast } from '../../components/Toast';
 import { useFitRanking } from '../../state/useFitRanking';
+import { openOpiInterview } from '../../utils/opiInterview';
 import { StaleFitBanner } from '../../components/ui/StaleFitBanner';
 import { sortByRecentlyAdded } from '../../utils/applications';
 
@@ -141,6 +142,7 @@ export const ApplicationsPage: React.FC<ApplicationsPageProps> = ({
   // Llegada desde "Postular con CV adaptado": seleccionar la oferta y generar los documentos.
   const [searchParams, setSearchParams] = useSearchParams();
   const autoAdaptDone = useRef<string | null>(null);
+  const [interviewJobId, setInterviewJobId] = useState<string | null>(null);
   useEffect(() => {
     const ofertaId = searchParams.get('oferta');
     if (!ofertaId) return;
@@ -149,7 +151,11 @@ export const ApplicationsPage: React.FC<ApplicationsPageProps> = ({
     setStatusFilter('all');
     setSelectedJobId(ofertaId);
     const wantsAdapt = searchParams.get('adaptar') === '1';
+    // 1.6.19: "Preparar entrevista" desde Inicio abre esta oferta en su pestaña Entrevista y a Opi con ella.
+    const wantsInterview = searchParams.get('entrevista') === '1';
     setSearchParams({}, { replace: true });
+    setInterviewJobId(wantsInterview ? ofertaId : null);
+    if (wantsInterview) openOpiInterview(job);
     const hasDocs = applications.some((a) => a.job_id === ofertaId) || Boolean(job.tailored_cv_markdown);
     if (wantsAdapt && !hasDocs && autoAdaptDone.current !== ofertaId) {
       autoAdaptDone.current = ofertaId;
@@ -290,6 +296,7 @@ export const ApplicationsPage: React.FC<ApplicationsPageProps> = ({
           {activeJob ? (
             <ApplicationDetail
               job={activeJob}
+              initialTab={interviewJobId === activeJob.id ? 'interview' : 'docs'}
               application={activeApplication}
               profile={profile}
               onBackToList={() => setSelectedJobId(null)}

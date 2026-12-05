@@ -29,7 +29,8 @@ export function computeNextStep(params: {
       title: 'Prepara tu próxima entrevista',
       description: `Tienes una postulación activa en etapa de entrevista para ${interviewJob.title} en ${interviewJob.company}. Practica preguntas con Opi.`,
       cta: 'Preparar entrevista',
-      route: '/postulaciones',
+      // 1.6.19: lleva a ESA postulación, en Entrevista, con Opi listo para practicar (antes, a la lista general).
+      route: interviewJob.id ? `/postulaciones?oferta=${encodeURIComponent(interviewJob.id)}&entrevista=1` : '/postulaciones',
       iconName: 'TrendingUp'
     };
   }

@@ -160,7 +160,7 @@ describe('Cálculo de Siguiente Paso Sugerido (nextStep.ts)', () => {
 
     expect(step.title).toBe('Prepara tu próxima entrevista');
     expect(step.cta).toBe('Preparar entrevista');
-    expect(step.route).toBe('/postulaciones');
+    expect(step.route).toBe('/postulaciones?oferta=job-1&entrevista=1');
     expect(step.iconName).toBe('TrendingUp');
     expect(step.description).toContain('CloudGlobal');
   });
