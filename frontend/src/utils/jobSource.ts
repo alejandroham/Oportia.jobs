@@ -4,6 +4,7 @@ const SOURCE_LABELS: Record<string, string> = {
   linkedin_chile: 'LinkedIn Chile',
   computrabajo: 'Computrabajo',
   chiletrabajos: 'ChileTrabajos',
+  chumiit: 'CHUMI-IT',
   laborum: 'Laborum',
   empleospublicos: 'Empleos Públicos',
   getonbrd: 'Get on Board',

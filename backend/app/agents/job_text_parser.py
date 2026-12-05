@@ -30,7 +30,7 @@ RESTRICTED_PORTALS = {
 PORTAL_NAMES = {
     **RESTRICTED_PORTALS,
     "linkedin.com": "LinkedIn", "getonbrd.com": "GetOnBoard", "empleospublicos.cl": "Empleos Públicos",
-    "chiletrabajos.cl": "ChileTrabajos", "bne.cl": "Bolsa Nacional de Empleo",
+    "chiletrabajos.cl": "ChileTrabajos", "chumi-it.com": "CHUMI-IT", "bne.cl": "Bolsa Nacional de Empleo",
 }
 
 MONTHS = {"enero": 1, "febrero": 2, "marzo": 3, "abril": 4, "mayo": 5, "junio": 6, "julio": 7, "agosto": 8,

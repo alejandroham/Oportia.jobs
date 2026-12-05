@@ -121,6 +121,7 @@ export const JobAdvancedFilters: React.FC<JobAdvancedFiltersProps> = ({
             <option value="empleospublicos">Empleos Públicos</option>
             <option value="getonbrd">Get on Board</option>
             <option value="chiletrabajos">ChileTrabajos</option>
+            <option value="chumiit">CHUMI-IT (tecnología)</option>
             <option value="linkedin">LinkedIn</option>
             <option value="manual">Importadas manualmente</option>
           </select>

@@ -7,6 +7,8 @@ from typing import Dict, Any, Tuple
 from urllib.parse import urljoin, urlparse
 import logging
 
+from app.scrapers.jsonld import job_from_jsonld
+
 logger = logging.getLogger(__name__)
 
 # Zero-width spaces, soft hyphens, and invisible formatting
@@ -111,6 +113,21 @@ def extract_job_from_url(url: str) -> Dict[str, Any]:
             if resp.status_code != 200:
                 return {"error": f"Error al cargar la página (Status {resp.status_code})"}
             
+            # 1.6.16: si la página publica la oferta con datos estructurados (schema.org), se usan esos:
+            # empresa, lugar y descripción completa en vez de adivinarlos desde el texto.
+            structured = job_from_jsonld(resp.text)
+            if structured:
+                description, suspicious = sanitize_job_text(structured["description"])
+                return {
+                    "title": structured["title"],
+                    "company": structured["company"] or "Empresa extraída de URL",
+                    "location": structured["location"] or ("Remoto" if structured["is_remote"] else "Por determinar"),
+                    "is_remote": structured["is_remote"],
+                    "description": description[:6000],
+                    "url": url,
+                    "is_suspicious": suspicious,
+                }
+
             soup = BeautifulSoup(resp.text, "html.parser")
 
             # Remove scripts, styles, iframes

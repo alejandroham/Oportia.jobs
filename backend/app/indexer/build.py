@@ -7,8 +7,8 @@ Lo corre GitHub Actions cada mañana (ver .github/workflows/daily-index.yml):
     cd backend && python -m app.indexer.build --no-upload --out /tmp/index.json.gz
 
 Fuentes: Empleos Públicos y GetOnBoard (API oficiales), portales de empleo de empresas (API públicas
-de Greenhouse, Lever, Ashby y SmartRecruiters) y ChileTrabajos (lectura moderada: una ronda al día
-con pausas). NO se usan LinkedIn, Computrabajo ni Laborum: sus condiciones prohíben la recolección
+de Greenhouse, Lever, Ashby y SmartRecruiters), ChileTrabajos y CHUMI-IT (lectura moderada: una ronda al día
+con pausas; CHUMI-IT permite leer /trabajos en su robots.txt). NO se usan LinkedIn, Computrabajo ni Laborum: sus condiciones prohíben la recolección
 automática o la reproducción de sus avisos.
 """
 
@@ -33,6 +33,7 @@ from app.scrapers.chile_portals import (
     EmpleosPublicosScraper,
     GetOnBoardScraper,
 )
+from app.scrapers.chumi_it import ChumiITScraper
 from app.scrapers.company_boards import FETCHERS as _COMPANY_FETCHERS, fetch_company_boards
 from app.utils.keywords import keyword_matches, normalize
 
@@ -43,6 +44,9 @@ COMPANY_BOARD_SOURCES = set(_COMPANY_FETCHERS)
 MAX_AGE_DAYS = 30   # con fecha de publicación y sin fecha de cierre
 NO_DATE_DAYS = 45   # sin ninguna fecha: desde que Oportia la vio por primera vez
 DESCRIPTION_CHARS = 500
+# 1.6.16: fuentes que publican la oferta completa (requisitos, modalidad, renta) y son pocas ofertas al día.
+FULL_DESCRIPTION_SOURCES = {"chumiit"}
+FULL_DESCRIPTION_CHARS = 2500
 
 # Por área: consultas para recolectar y palabras para clasificar (el cargo pesa el doble).
 AREAS: Dict[str, Dict[str, List[str]]] = {
@@ -240,7 +244,8 @@ def compact(job: JobPosting, first_seen: str, now: Optional[datetime] = None) ->
         "tags": (job.tags or [])[:6],
         "posted_at": job.posted_at,
         "deadline": job.deadline,
-        "description": clean_description(job.description, DESCRIPTION_CHARS),
+        "description": clean_description(
+            job.description, FULL_DESCRIPTION_CHARS if job.source in FULL_DESCRIPTION_SOURCES else DESCRIPTION_CHARS),
         "profession_category": job.profession_category or classify_area(job.title, f"{' '.join(job.tags or [])} {job.description or ''}"),
         "discovered_at": first_seen,
         "expires_at": expires_at,
@@ -297,6 +302,10 @@ def collect(queries: List[str], per_source: int = 25, pause: float = 1.0, worker
         company = [j for found in fetch_company_boards().values() for j in found]
         counts["Portales de empresas"] = len(company)
         jobs.extend(company)
+        # CHUMI-IT: pocas ofertas y su buscador no filtra, así que se lee completo una vez (con pausas).
+        chumi = ChumiITScraper().crawl()
+        counts["CHUMI-IT"] = len(chumi)
+        jobs.extend(chumi)
         for label, fut in futures.items():
             found = fut.result()
             counts[label] = len(found)
@@ -396,9 +405,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.out:
         with open(args.out, "wb") as f:
             f.write(encode_index(index))
+    # 1.6.16: el correo resume también las ofertas que ya no están y la diferencia con ayer.
+    removed_today = removed_offers(previous, index, datetime.now(timezone.utc))
+    previous_count = previous.get("count") if previous else None
     if args.preview_email:
         from app.indexer.notify import build_email
-        built = build_email(index, (os.environ.get("NOTIFY_KEYWORDS") or "").split(","))
+        built = build_email(index, (os.environ.get("NOTIFY_KEYWORDS") or "").split(","), removed_today, previous_count)
         with open(args.preview_email, "w", encoding="utf-8") as f:
             f.write(built[1] if built else "<p>Sin ofertas nuevas.</p>")
     if not args.no_upload:
@@ -410,9 +422,9 @@ def main(argv: Optional[List[str]] = None) -> int:
             logger.warning(f"No se pudo publicar el historial: {e}")
         if index["count"]:
             from app.indexer.notify import send_daily_email
-            sent = send_daily_email(index)
+            sent = send_daily_email(index, removed_today, previous_count)
             if sent is not None and os.environ.get("GITHUB_ACTIONS"):
-                print(f"::notice title=Correo diario::{'Enviado con ' + str(sent) + ' ofertas nuevas.' if sent else 'Sin ofertas nuevas hoy; no se envió.'}")
+                print(f"::notice title=Correo diario::{'Enviado con ' + str(sent) + ' ofertas destacadas.' if sent else 'Enviado solo con el resumen o sin novedades hoy.'}")
     return 0 if index["count"] else 1
 
 
