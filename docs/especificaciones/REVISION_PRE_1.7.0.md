@@ -27,7 +27,7 @@ Pruebas: 218 unitarias y 50 de punta a punta (frontend) y 276 del backend, todas
 
 ## Hallazgos (no se corrigen sin decisión)
 
-Estado: H-1 y H-2 **resueltos en 1.6.14**. H-9 a H-11 encontrados en 1.6.15. El resto sigue abierto.
+Estado: H-1 y H-2 **resueltos en 1.6.14**. H-9 a H-11 encontrados en 1.6.15; H-12 y H-13 en 1.6.16. El resto sigue abierto.
 
 | # | Hallazgo | Dónde | Efecto |
 |---|---|---|---|
@@ -41,6 +41,8 @@ Estado: H-1 y H-2 **resueltos en 1.6.14**. H-9 a H-11 encontrados en 1.6.15. El 
 | H-9 | El estado `applied_no_response` se muestra como "Guardada" aunque su nombre dice "postulada sin respuesta". | `types.ts`, etiquetas de estado | Confunde al leer el código; para la persona se ve bien. |
 | H-10 | `email_subject` y `email_body` solo los usaba el `db.py` antiguo (con estado). Desde 1.6.15 los usa la pestaña Correo en el navegador. | `types.ts`, `db.py` | Campo con dos dueños; al limpiar `db.py` no borrarlos. |
 | H-11 | "Postular" desde Buscar empleo (`handleApplyToJob`) conserva la fecha antigua de seguimiento si la oferta ya estaba guardada. | `JobSearchPage.tsx` | Esa oferta no sube al primer lugar. Se dejó así a propósito (cambio no pedido). |
+| H-12 | La clase `ChileTrabajosСraper` tiene una «С» del alfabeto ruso (U+0421) en vez de la «C» latina. | `chile_portals.py`, `build.py`, `test_daily_index.py` | Funciona porque todos copian el mismo nombre; escribirlo a mano da error. Renombrar es un cambio chico, pero toca 3 archivos. |
+| H-13 | GitHub avisa 2 vulnerabilidades en dependencias de main (1 crítica, 1 alta). `npm audit` da 0 en `frontend` y `admin`, así que probablemente son mínimos de versión de Python (`requirements.txt`, p. ej. `python-multipart>=0.0.9`). | `requirements.txt`, `backend/requirements.txt` | Ver el detalle en GitHub → Security → Dependabot (requiere tu sesión) y subir los mínimos. |
 | H-8 | Textos de Opi con jerga ("Fit Score", "ADN Profesional", "Propuesta de Valor Sintetizada"). | prompt y respuestas rápidas | Lenguaje poco claro para quien no es del área. |
 
 ## Propuesta 1.6.14 (antes de 1.7.0)

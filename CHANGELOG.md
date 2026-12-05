@@ -5,6 +5,28 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ---
 
+## [1.6.16] - 2026-12-04 — *Nueva fuente CHUMI-IT y correo diario con resumen*
+
+### 🔎 Ofertas
+- **Nueva fuente: CHUMI-IT** (chumi-it.com/trabajos), ofertas de tecnología. El índice diario lee todas sus páginas y entra a cada oferta para traer **empresa, lugar, modalidad, fechas y la descripción completa** (requisitos, renta, contrato). Solo ofertas en Chile o remotas. Su robots.txt permite esta lectura.
+- **Importar por enlace más completo:** si la página publica la oferta con datos estructurados (schema.org), Oportia toma de ahí la empresa, el lugar y la descripción completa. Antes la empresa quedaba como "Empresa extraída de URL".
+- CHUMI-IT aparece en el filtro de fuentes de Buscar empleo.
+
+### 📬 Correo diario
+- Ahora es un **resumen del día**: cifras (vigentes y diferencia con ayer, nuevas hoy, ya no disponibles: vencidas o retiradas), **tabla por área** y **tabla por fuente** (marca la fuente que no trajo ofertas). Después, solo 3 ofertas nuevas destacadas por área.
+- También llega si hoy no hubo ofertas nuevas pero sí salieron ofertas.
+
+### 🧪 Análisis
+- [Playwright y postular desde Oportia](docs/especificaciones/ANALISIS_PLAYWRIGHT_Y_POSTULAR.md): hoy ninguna fuente necesita un navegador automático; postular con un robot no se recomienda (privacidad, CAPTCHAs, condiciones de los portales). Alternativa propuesta para 1.7.x: extensión que llene el formulario en tu navegador con tu aprobación.
+
+### 📚 Documentación
+- Fichas nuevas: [Fuentes](docs/especificaciones/FUENTES.md) y [Correo diario](docs/especificaciones/CORREO_DIARIO.md). Hallazgos H-12 (letra rusa en un nombre de clase) y H-13 (alertas de dependencias).
+
+### ✅ Pruebas
+- Backend: `test_chumi_it.py` (12, sin red) y 3 pruebas nuevas en `test_daily_email.py`.
+
+---
+
 ## [1.6.15] - 2026-12-04 — *Ofertas según tu perfil y Mis postulaciones más simple*
 
 ### 🔎 Buscar empleo
