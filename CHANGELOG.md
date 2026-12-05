@@ -5,6 +5,31 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ---
 
+## [1.6.19] - 2026-12-05 — *Preparar entrevista con Opi*
+
+### 🎤 Entrevistas
+- **"Preparar entrevista" ya hace algo:** antes solo cambiaba de pestaña y parecía no responder. Ahora abre a **Opi entrevistando para esa oferta**: parte solo con las preguntas clave del cargo, te da un tip antes de cada una, comenta tu respuesta y te muestra un ejemplo armado con tu experiencia real.
+- Opi incluye **pretensiones de renta** (en líquido, con rango, gratificación y tipo de contrato), **cómo hacer el gancho**, preguntas para el final, cierre y mensaje de seguimiento en 24 horas.
+- Desde Inicio, la tarjeta "Prepara tu próxima entrevista" lleva a **esa** postulación (antes, a la lista general).
+- Pestaña Entrevista: botón **Practicar con Opi** y **Guía para tu entrevista** (sin IA): respuestas modelo, renta (con la renta publicada si la hay), gancho, según quién entrevista, logística y vestimenta, señales de alerta e ideas para practicar.
+
+### ⚡ Rendimiento
+- Al abrir la app, `/api/settings` se pide **una vez** (antes 2 o 3) y la revisión de datos antiguos (`/api/legacy-export`) **una vez por navegador** (antes en cada visita sin nombre en el perfil).
+
+### 🔒 Seguridad
+- **H-14 resuelto:** las herramientas de prueba ya no se instalan en producción (`requirements-dev.txt` solo para CI y local).
+
+### 🐞 Corregido
+- El chat de Opi podía perder lo recién escrito al abrirse en desarrollo (doble lectura del historial).
+
+### 📚 Documentación
+- Ficha nueva: [Preparar entrevista](docs/especificaciones/ENTREVISTA.md). Opi, arquitectura y plan de acción para H-3, H-4 y H-15 en [Revisión antes de 1.7.0](docs/especificaciones/REVISION_PRE_1.7.0.md).
+
+### ✅ Pruebas
+- Backend: `test_opi_interview_offer.py` (7), `test_requirements_split.py` (3). Frontend: `opiInterview`, `interviewGuide`, `startupCalls` y e2e `interview-prep.spec.ts` (3).
+
+---
+
 ## [1.6.18] - 2026-12-05 — *Seguridad: dependencias y política del navegador*
 
 ### 🔒 Seguridad
