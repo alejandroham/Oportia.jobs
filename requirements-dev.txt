@@ -1,0 +1,4 @@
+# Solo para pruebas (CI y local). Vercel instala requirements.txt, sin esto (H-14, 1.6.19).
+-r requirements.txt
+pytest>=9.0.3
+pytest-asyncio>=1.0.0
