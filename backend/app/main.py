@@ -1,3 +1,4 @@
+import hmac
 import os
 import re
 import uuid
@@ -734,6 +735,27 @@ def job_index_status():
         "areas": index.get("areas", {}),
         "sources": index.get("sources", {}),
     }
+
+
+@app.get("/api/cron/daily-index")
+def cron_daily_index(request: Request):
+    """
+    1.6.17: Vercel Cron llama aquí a las 11 y 12 UTC; a las 08 de Chile se pide a GitHub armar el índice
+    y enviar el correo. Así el correo llega a la hora (la programación de GitHub partía con horas de atraso).
+    """
+    from app.indexer import trigger
+    secret = (os.environ.get("CRON_SECRET") or "").strip()
+    token = (os.environ.get("GITHUB_DISPATCH_TOKEN") or "").strip()
+    if not secret or not token:
+        missing = [name for name, v in (("CRON_SECRET", secret), ("GITHUB_DISPATCH_TOKEN", token)) if not v]
+        raise HTTPException(status_code=503, detail=f"Índice a hora fija desactivado: falta {' y '.join(missing)} en Vercel.")
+    if not hmac.compare_digest(request.headers.get("Authorization", ""), f"Bearer {secret}"):
+        raise HTTPException(status_code=401, detail="No autorizado.")
+    now = trigger.now_utc()
+    if not trigger.is_index_hour(now):
+        return {"dispatched": False, "reason": f"En Chile son las {trigger.chile_time(now):%H:%M}; el índice se pide a las 08."}
+    trigger.dispatch(token, os.environ.get("GITHUB_REPOSITORY") or trigger.DEFAULT_REPO)
+    return {"dispatched": True}
 
 
 @app.post("/api/jobs/search", response_model=JobSearchResponse, dependencies=[Depends(search_rate_limiter)])

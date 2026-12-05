@@ -36,5 +36,15 @@
     "deploymentEnabled": {
       "dependabot/**": false
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/daily-index",
+      "schedule": "0 11 * * *"
+    },
+    {
+      "path": "/api/cron/daily-index",
+      "schedule": "0 12 * * *"
+    }
+  ]
 }

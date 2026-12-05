@@ -19,6 +19,7 @@ import logging
 import os
 import re
 
+from app.indexer import trigger
 from app.indexer.text import clean_description, clean_location_modality
 import sys
 import time
@@ -386,6 +387,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--max-queries", type=int, default=0, help="Limitar consultas (para pruebas).")
     parser.add_argument("--per-source", type=int, default=25)
     parser.add_argument("--preview-email", help="Guardar el HTML del correo diario en este archivo (no lo envía).")
+    parser.add_argument("--skip-if-done-today", action="store_true",
+                        help="No hacer nada si el índice de hoy (fecha de Chile) ya está publicado (1.6.17).")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 
@@ -394,6 +397,12 @@ def main(argv: Optional[List[str]] = None) -> int:
         queries = queries[: args.max_queries]
     started = time.time()
     previous = download_index()
+    if args.skip_if_done_today and trigger.built_today(previous, trigger.now_utc()):
+        message = f"El índice de hoy ya está publicado ({previous.get('generated_at')}); no se repite ni se reenvía el correo."
+        logger.info(message)
+        if os.environ.get("GITHUB_ACTIONS"):
+            print(f"::notice title=Índice diario::{message}")
+        return 0
     raw, counts = collect(queries, per_source=args.per_source)
     index = build_index(raw, counts, previous)
     logger.info(
