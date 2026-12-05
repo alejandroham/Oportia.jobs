@@ -81,6 +81,8 @@ flowchart LR
 | `components/MemoryChat.tsx` | Chat con Opi. |
 | `utils/profileCommands.ts` | Pedidos a Opi que se resuelven sin IA. |
 | `utils/opiMode.ts` | Modo vigente de Opi y aviso para terminarlo. |
+| `utils/autoSearch.ts` | Carga diaria de ofertas según el perfil y mezcla de resultados sin perder puntajes. |
+| `utils/applications.ts` | Orden de Mis postulaciones, Próximo paso y correo para postular. |
 
 ## Recorrido: un mensaje a Opi
 

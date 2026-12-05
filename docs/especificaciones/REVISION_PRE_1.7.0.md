@@ -27,7 +27,7 @@ Pruebas: 218 unitarias y 50 de punta a punta (frontend) y 276 del backend, todas
 
 ## Hallazgos (no se corrigen sin decisión)
 
-Estado: H-1 y H-2 **resueltos en 1.6.14**. El resto sigue abierto.
+Estado: H-1 y H-2 **resueltos en 1.6.14**. H-9 a H-11 encontrados en 1.6.15. El resto sigue abierto.
 
 | # | Hallazgo | Dónde | Efecto |
 |---|---|---|---|
@@ -38,6 +38,9 @@ Estado: H-1 y H-2 **resueltos en 1.6.14**. El resto sigue abierto.
 | H-5 | Hay unas 13 rutas de la API que ni la app ni el portal usan (por ejemplo `/api/jobs/{id}/track`, `/api/jobs/batch-rank`, `/api/coach/interview-eval`, `/api/profile/import-linkedin`). | `main.py` | Código que mantener sin uso. Candidatas a quitar en una versión de limpieza. |
 | H-6 | La política de seguridad del navegador (CSP) sigue en modo "solo reportar"; el plan era activarla después del 27-nov. | `vercel.json` | Pendiente de decidir. |
 | H-7 | La copia principal (`Job-Search-All-IA`, rama `docs/1.6.0`) tiene 4 archivos sin guardar en git. | — | Trabajo tuyo pendiente; no lo toco. |
+| H-9 | El estado `applied_no_response` se muestra como "Guardada" aunque su nombre dice "postulada sin respuesta". | `types.ts`, etiquetas de estado | Confunde al leer el código; para la persona se ve bien. |
+| H-10 | `email_subject` y `email_body` solo los usaba el `db.py` antiguo (con estado). Desde 1.6.15 los usa la pestaña Correo en el navegador. | `types.ts`, `db.py` | Campo con dos dueños; al limpiar `db.py` no borrarlos. |
+| H-11 | "Postular" desde Buscar empleo (`handleApplyToJob`) conserva la fecha antigua de seguimiento si la oferta ya estaba guardada. | `JobSearchPage.tsx` | Esa oferta no sube al primer lugar. Se dejó así a propósito (cambio no pedido). |
 | H-8 | Textos de Opi con jerga ("Fit Score", "ADN Profesional", "Propuesta de Valor Sintetizada"). | prompt y respuestas rápidas | Lenguaje poco claro para quien no es del área. |
 
 ## Propuesta 1.6.14 (antes de 1.7.0)

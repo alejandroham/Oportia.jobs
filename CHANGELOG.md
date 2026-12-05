@@ -5,6 +5,29 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ---
 
+## [1.6.15] - 2026-12-04 — *Ofertas según tu perfil y Mis postulaciones más simple*
+
+### 🔎 Buscar empleo
+- **Carga automática:** al entrar, una vez al día, la app trae ofertas según tu perfil y tu experiencia (profesión, cargos que buscas, tus 3 cargos más recientes y habilidades). Antes había que apretar "Buscar".
+- Volver a buscar ya no borra el puntaje de compatibilidad de las ofertas que ya tenían uno (no se gasta IA de nuevo).
+
+### 📋 Mis postulaciones
+- **Lo nuevo, primero:** las ofertas que agregas a mano, pegando texto o por enlace quedan arriba, con "Agregada hoy", y la app te lleva directo a ellas.
+- **Próximo paso:** cada postulación muestra en qué etapa vas (Documentos · Enviar · Seguimiento) y un botón para lo que toca: "Generar CV y carta", "Postular en la oferta", "Postular por correo", "Ya la envié" o "Preparar entrevista".
+- **Correo para postular:** nueva vista **Correo** junto a **CV adaptado** y **Carta**, con Para, Asunto y Mensaje ya escritos con tus datos. Lo que cambies queda guardado. "Abrir en mi correo" o "Copiar correo" (Oportia no envía correos).
+- Pestañas con nombres más claros: "Documentos (CV, carta y correo)", "Preparar entrevista", "Historial y notas".
+
+### 🛠️ Correcciones
+- El resumen de la oferta decía "no publica un correo" aunque hubieras guardado uno en la postulación.
+
+### 📚 Documentación
+- Nueva ficha [Buscar empleo y Mis postulaciones](docs/especificaciones/POSTULACIONES.md); arquitectura y hallazgos (H-9 a H-11) actualizados.
+
+### ✅ Pruebas
+- App: `applications.test.ts`, `autoSearch.test.ts`, `jobContact.test.ts` y la prueba de punta a punta `applications-flow.spec.ts`.
+
+---
+
 ## [1.6.14] - 2026-12-03 — *Opi te conoce, te entrevista y te ayuda con el CV*
 
 Primera versión de la revisión previa a 1.7.0. Desde ahora: clean code con el skill `ub-mode` (prueba que falla primero, cambios chicos), cambios quirúrgicos y documentación en cada versión. Revisión y hallazgos en [docs/especificaciones/REVISION_PRE_1.7.0.md](docs/especificaciones/REVISION_PRE_1.7.0.md).
