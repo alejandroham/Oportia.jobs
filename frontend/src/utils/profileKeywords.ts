@@ -124,13 +124,17 @@ export function withDetectedKeywords(profile: CandidateProfile): CandidateProfil
 }
 
 /** Términos del perfil para buscar y ordenar ofertas: palabras clave, profesiones y habilidades técnicas. */
-export function profileSearchTerms(profile: CandidateProfile | null | undefined, max = 15): string[] {
+export function profileSearchTerms(profile: CandidateProfile | null | undefined, max = 15, targetRoles: string[] = []): string[] {
   if (!profile) return [];
   const seen = new Set<string>();
   const out: string[] = [];
+  // 1.6.15: también lo que buscas ("Qué busco") y tus 3 cargos más recientes, antes que las habilidades.
+  const recentRoles = (profile.experiences || []).slice(0, 3).map((e) => e.role || '');
   for (const t of [
     ...(profile.keywords || []),
     profile.primary_profession || '',
+    ...targetRoles,
+    ...recentRoles,
     ...(profile.secondary_professions || []),
     ...(profile.technical_skills || [])
   ]) {

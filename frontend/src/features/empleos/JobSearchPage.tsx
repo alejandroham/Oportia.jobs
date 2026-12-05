@@ -27,6 +27,8 @@ import { isFitStale, withFreshFit } from '../../utils/fitFreshness';
 import { StaleFitBanner } from '../../components/ui/StaleFitBanner';
 import { useConfirm } from '../../components/ui/useConfirm';
 import { plural } from '../../utils/format';
+import { useNavigate } from 'react-router-dom';
+import { shouldAutoLoadOffers, localDay, AUTO_SEARCH_DAY_KEY, mergeSearchResults } from '../../utils/autoSearch';
 
 interface JobSearchPageProps {
   jobs: JobPosting[];
@@ -48,6 +50,7 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
   onNavigateToTracker
 }) => {
   const toast = useToast();
+  const navigate = useNavigate();
   const [confirm, confirmDialog] = useConfirm();
   const { setJobs, addOrUpdateJob, removeJob, preferences } = useAppStore();
 
@@ -108,7 +111,10 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
   };
 
   // Scan / Search jobs
-  const runSearch = async (live: boolean) => {
+  // 1.6.15: si se cruzan dos búsquedas (la automática al entrar y la tuya), vale solo la última.
+  const searchSeq = useRef(0);
+  const runSearch = async (live: boolean, auto = false) => {
+    const seq = ++searchSeq.current;
     autoCallsThisSearch.current = 0;
     setIsScanning(true);
     try {
@@ -121,9 +127,11 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
         commune: selectedCommune || undefined,
         live,
         // Sin término de búsqueda: ofertas para tus palabras clave del perfil.
-        profile_keywords: searchTerm.trim() ? undefined : profileSearchTerms(profile)
+        // 1.6.15: también tus cargos recientes y lo que buscas ("Qué busco").
+        profile_keywords: searchTerm.trim() ? undefined : profileSearchTerms(profile, 15, preferences?.target_roles || [])
       });
 
+      if (seq !== searchSeq.current) return;
       setIndexInfo(
         !Array.isArray(searchRes) && searchRes?.from_index
           ? { generatedAt: searchRes.index_generated_at || null, count: searchRes.index_count || 0 }
@@ -136,22 +144,34 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
 
       if (found.length > 0) {
         const store = useAppStore.getState();
-        const existingTracked = store.jobs.filter((j) => j.status && j.status !== 'discovered');
-        const existingIds = new Set(existingTracked.map((j) => j.id));
-        const merged = [...existingTracked, ...found.filter((j) => !existingIds.has(j.id))];
-        await store.setJobs(merged);
-        toast.success(`Búsqueda completada: ${plural(found.length, 'oferta encontrada', 'ofertas encontradas')}`);
-      } else {
+        await store.setJobs(mergeSearchResults(store.jobs, found));
+        toast.success(auto
+          ? `Cargamos ${plural(found.length, 'oferta', 'ofertas')} según tu perfil y tu experiencia`
+          : `Búsqueda completada: ${plural(found.length, 'oferta encontrada', 'ofertas encontradas')}`);
+      } else if (!auto) {
         toast.info('No se encontraron ofertas nuevas con esos términos');
       }
     } catch (e: any) {
       toast.error('Error al buscar empleos: ' + (e?.message || e));
     } finally {
-      setIsScanning(false);
+      if (seq === searchSeq.current) setIsScanning(false);
     }
   };
 
   const handleScan = () => runSearch(false);
+
+  // 1.6.15: al entrar, se cargan solas las ofertas según tu perfil y experiencia (índice diario, sin IA),
+  // una vez al día. Antes había que apretar "Buscar".
+  const autoLoadStarted = useRef(false);
+  useEffect(() => {
+    if (autoLoadStarted.current) return;
+    const today = localDay();
+    if (!shouldAutoLoadOffers({ hasCv, lastAutoDay: localStorage.getItem(AUTO_SEARCH_DAY_KEY), today })) return;
+    autoLoadStarted.current = true;
+    localStorage.setItem(AUTO_SEARCH_DAY_KEY, today);
+    void runSearch(false, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasCv]);
   const handleScanLive = () => runSearch(true);
 
   // Toggle tracking
@@ -162,7 +182,9 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
       status: isTracked ? 'discovered' : 'applied_no_response',
       tracked_at: isTracked ? undefined : new Date().toISOString()
     });
-    toast.success(isTracked ? 'Oferta quitada de seguimiento' : 'Oferta guardada en seguimiento');
+    if (isTracked) toast.success('Oferta quitada de seguimiento');
+    // 1.6.15: queda primera en Mis postulaciones; se ofrece ir sin sacarte de la búsqueda.
+    else toast.withAction('Oferta guardada en Mis postulaciones', { label: 'Ver', onClick: () => navigate(`/postulaciones?oferta=${encodeURIComponent(job.id)}`) }, 'success');
   };
 
   // Discard job from radar
@@ -496,6 +518,9 @@ export const JobSearchPage: React.FC<JobSearchPageProps> = ({
         onImportSuccess={async (job) => {
           // La oferta importada queda guardada en Mis postulaciones (antes no se guardaba en ningún lado).
           await addOrUpdateJob({ ...job, status: 'applied_no_response', tracked_at: new Date().toISOString(), in_radar: true });
+          // 1.6.15: y se abre ahí, primera de la lista. Si ya existía (mismo enlace), se abre la que ya tenías.
+          const saved = useAppStore.getState().jobs.find((j) => j.id === job.id || (!!job.url && j.url?.toLowerCase() === job.url.toLowerCase()));
+          navigate(`/postulaciones?oferta=${encodeURIComponent(saved?.id ?? job.id)}`);
         }}
       />
       <CompanyPortalsModal isOpen={isCompanyPortalsOpen} onClose={() => setIsCompanyPortalsOpen(false)} profile={profile} />
