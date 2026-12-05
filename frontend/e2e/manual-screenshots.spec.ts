@@ -314,7 +314,7 @@ test('manual: uso diario con perfil de demostración', async ({ browser }) => {
   await page.getByText(tracked.title).first().click();
   await settle(page);
   await shot(page, '11-postulacion-cv-adaptado', true);
-  await page.getByRole('button', { name: /Carta de Presentación/ }).first().click();
+  await page.getByRole('button', { name: 'Carta', exact: true }).first().click();
   await settle(page);
   await shot(page, '12-postulacion-carta', true);
   await page.getByText(/Preparar entrevista/).first().click();

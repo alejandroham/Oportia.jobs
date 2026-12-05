@@ -69,7 +69,7 @@ test.describe('Flujo Crítico de Usuario — Oportia Jobs IA', () => {
 
     // 9. Verificar visualización de documentos y bitácora
     await expect(
-      page.getByRole('button', { name: /documentos \(cv y carta\)/i })
+      page.getByRole('button', { name: /documentos \(cv, carta y correo\)/i })
     ).toBeVisible({ timeout: 10000 });
     await expect(
       page.getByRole('button', { name: /generar cv y carta adaptados/i })
