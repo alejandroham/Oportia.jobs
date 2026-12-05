@@ -14,7 +14,7 @@ from app.models.schemas import (
 )
 from app.storage.db import db
 from app.agents.llm_provider import llm, USER_FACING_LLM_ERRORS
-from app.agents.opi_context import build_candidate_context, detect_mode, is_prohibited, MODE_INSTRUCTIONS
+from app.agents.opi_context import build_candidate_context, build_offer_context, detect_mode, is_prohibited, MODE_INSTRUCTIONS
 
 logger = logging.getLogger(__name__)
 
@@ -349,7 +349,8 @@ RESPONDE ÚNICAMENTE CON UN JSON:
         profile: Optional[CandidateProfile] = None,
         prefs: Optional[UserPreferences] = None,
         save_to_db: bool = True,
-        mode: Optional[str] = None
+        mode: Optional[str] = None,
+        job: Optional[Dict[str, Any]] = None
     ) -> Dict[str, Any]:
         """
         Opi — Copiloto Profesional de Oportia Jobs IA.
@@ -514,6 +515,8 @@ RESPONDE ÚNICAMENTE CON UN JSON:
 
         candidate_context = build_candidate_context(profile, prefs)
         mode_instructions = MODE_INSTRUCTIONS[current_mode]
+        offer_context = build_offer_context(job)  # 1.6.19: la oferta de "Preparar entrevista"
+        offer_section = f"OFERTA PARA LA QUE TE PREPARAS:\n{offer_context}" if offer_context else ""
         prompt = f"""
 LO QUE SABES DE LA PERSONA (su CV y lo que te ha contado):
 {candidate_context}
@@ -521,6 +524,8 @@ LO QUE SABES DE LA PERSONA (su CV y lo que te ha contado):
 - Preferencias aprendidas: {json.dumps(prefs.auto_learned_insights[:5], ensure_ascii=False)}
 
 {mode_instructions}
+
+{offer_section}
 
 {relevant_jobs_section}
 

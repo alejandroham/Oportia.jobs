@@ -515,7 +515,8 @@ def memory_chat(payload: dict):
         profile=profile,
         prefs=prefs,
         save_to_db=save_to_db,
-        mode=payload.get("mode")  # 1.6.14: "chat", "entrevista" o "mejorar_cv" (el último que devolvió Opi)
+        mode=payload.get("mode"),  # 1.6.14: "chat", "entrevista" o "mejorar_cv" (el último que devolvió Opi)
+        job=payload.get("job") if isinstance(payload.get("job"), dict) else None,  # 1.6.19: oferta de la entrevista
     )
     return result
 
