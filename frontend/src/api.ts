@@ -22,6 +22,7 @@ import type {
 import { decryptApiKeyLocally } from './utils/crypto';
 import { getClientId, hasSharedAIConsent, reportSharedAIRemaining } from './utils/sharedAI';
 import type { InterviewJob } from './utils/opiInterview';
+import type { OpiJob } from './utils/opiJobs';
 
 export async function getLLMHeaders(): Promise<Record<string, string>> {
   if (typeof window === 'undefined' || !window.localStorage) {
@@ -386,7 +387,7 @@ export const api = {
     });
     return handleResponse(res, 'Error al reiniciar la memoria IA');
   },
-  chatMemory: async (message: string, history?: Array<{ role: 'user' | 'assistant'; content: string }>, profile?: CandidateProfile, preferences?: UserPreferences, mode?: OpiMode, job?: InterviewJob): Promise<{
+  chatMemory: async (message: string, history?: Array<{ role: 'user' | 'assistant'; content: string }>, profile?: CandidateProfile, preferences?: UserPreferences, mode?: OpiMode, job?: InterviewJob, jobs?: OpiJob[]): Promise<{
     reply: string;
     has_new_story: boolean;
     new_story?: any;
@@ -400,7 +401,7 @@ export const api = {
     const res = await fetch(`${API_BASE}/memory/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...llmHeaders },
-      body: JSON.stringify({ message, history: history || [], profile, preferences, mode, job })
+      body: JSON.stringify({ message, history: history || [], profile, preferences, mode, job, jobs })
     });
     // handleResponse conserva el código de error (ai_resting, consentimiento) e informa el cupo restante.
     return handleResponse(res, 'Error al comunicarse con Opi');

@@ -28,6 +28,7 @@ import { saveClientStore, getClientStore } from '../utils/storage';
 import { parseProfileCommand, describeChange, applyProfileChanges, applyPreferenceChanges, isPreferenceChange, type ProfileChange } from '../utils/profileCommands';
 import { formatChatTime, nowChatTime } from '../utils/format';
 import { interviewEnded, interviewStartMessage, type InterviewJob } from '../utils/opiInterview';
+import { opiJobs } from '../utils/opiJobs';
 
 interface ChatMessage {
   id: string;
@@ -295,7 +296,8 @@ export const MemoryChat: React.FC<MemoryChatProps> = ({
       const job = interviewFor ?? activeJob ?? undefined;
       const res = await api.chatMemory(
         text, history, useAppStore.getState().profile ?? undefined, preferences ?? undefined,
-        interviewFor ? 'entrevista' : currentOpiMode(messages), job
+        interviewFor ? 'entrevista' : currentOpiMode(messages), job,
+        opiJobs(useAppStore.getState().jobs) // 1.6.20 (H-3): Opi ve tus ofertas guardadas
       );
       if (job && interviewEnded(res.mode)) rememberJob(null);
 

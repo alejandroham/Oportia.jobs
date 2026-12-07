@@ -9,7 +9,7 @@ const PROFILE = { name: 'Paula Prueba', headline: 'TENS', primary_profession: 'T
 const JOB = { id: 'ent1', title: 'TENS de Pabellón', company: 'Clínica Sur', location: 'Temuco', is_remote: false, description: 'Turnos 4x4 en pabellón.',
   salary_range: '$750.000 líquidos', source: 'pegada', tags: [], status: 'interview_scheduled', tracked_at: '2026-12-01T10:00:00Z', tailored_cv_markdown: '# CV' };
 
-type Sent = { message: string; mode?: string; job?: { id: string; title: string; salary_range?: string } };
+type Sent = { message: string; mode?: string; job?: { id: string; title: string; salary_range?: string }; jobs?: Array<{ id: string; description?: string }> };
 
 async function setup(page: Page, profile: object = PROFILE) {
   const sent: Sent[] = [];
@@ -51,6 +51,9 @@ test('desde Inicio: abre la postulación en Entrevista y Opi parte entrevistando
   expect(sent[0].message).toContain('TENS de Pabellón');
   expect(sent[0].mode).toBe('entrevista');
   expect(sent[0].job).toMatchObject({ id: 'ent1', title: 'TENS de Pabellón', salary_range: '$750.000 líquidos' });
+  // 1.6.20 (H-3): Opi también recibe tus ofertas guardadas, sin la descripción.
+  expect(sent[0].jobs?.map((j) => j.id)).toEqual(['ent1']);
+  expect(sent[0].jobs?.[0].description).toBeUndefined();
   await expect(page.getByRole('status').filter({ hasText: 'TENS de Pabellón en Clínica Sur' })).toBeVisible();
 
   // La oferta viaja en cada respuesta mientras dure la entrevista, y deja de enviarse al terminarla.
