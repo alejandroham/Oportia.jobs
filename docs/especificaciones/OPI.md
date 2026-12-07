@@ -40,18 +40,26 @@ Respuesta: `reply`, `quick_replies` (2–4), `mode`, `has_new_story`, `new_story
 
 ## Límites
 - IA gratuita: **50 consultas por persona al día** (`SHARED_AI_DAILY_LIMIT_PER_USER`), 150 por IP y **500 en total** (`SHARED_AI_DAILY_LIMIT_TOTAL`). Cada mensaje a Opi es una consulta.
-- El cupo se cuenta en la memoria de cada instancia del servidor (hallazgo H-4, pendiente DT-16).
+- **Cupo compartido (1.6.20, H-4):** se cuenta en Supabase (tabla `ai_quota`, funciones `oportia_ai_consume`, `_remaining` y `_refund`, atómicas), igual para todas las instancias del servidor. Solo guarda un hash corto de la persona y la IP, y borra lo de hace más de 7 días. Sin `SUPABASE_SERVICE_ROLE_KEY` en Vercel, o si Supabase no responde en 3 s, se cuenta como antes, en la memoria de cada instancia.
+
+### Activar el cupo compartido (una vez)
+1. En Supabase → SQL Editor, ejecutar `supabase/migrations/20261206_ai_quota.sql`.
+2. En Supabase → Settings → API Keys, crear o copiar una clave **secreta** (`sb_secret_…`). Nunca la publicable: con ella cualquiera podría gastar cupo ajeno.
+3. En Vercel → oportia-jobs → Settings → Environment Variables, agregar `SUPABASE_SERVICE_ROLE_KEY` (Production, tipo Sensitive) y volver a desplegar.
+4. Comprobar: tras un mensaje a Opi, la tabla `ai_quota` tiene filas del día.
 
 ## Pruebas que la cubren
 - `backend/tests/test_opi_modes.py`: contexto, datos de contacto excluidos, tope, modos, filtro, ruta con modo y freno por minuto, cupo 50.
 - `frontend/src/__tests__/opiMode.test.ts`: modo vigente y frase para terminar.
 - `frontend/e2e/opi-modes.spec.ts`: entrevista de punta a punta (modo enviado, aviso, terminar).
+- `backend/tests/test_shared_quota_store.py` (6): cupo en Supabase, compartido, con hash, respaldo en memoria y migración.
+- `backend/tests/test_opi_no_invented_data.py` (4): propuesta de valor sin IA solo con datos reales.
 - `backend/tests/test_opi_jobs_context.py` (9) y `frontend/src/utils/opiJobs.test.ts` (3): ofertas para Opi y nada escrito en el servidor.
 - `backend/tests/test_opi_interview_offer.py` y `frontend/e2e/interview-prep.spec.ts`: entrevista para una oferta.
 - `frontend/src/__tests__/profileCommands.test.ts`: pedidos sin IA.
 
 ## Historial
-- **1.6.20:** Opi ve tus ofertas guardadas (H-3) y no escribe en el disco del servidor (H-15).
+- **1.6.20:** Opi ve tus ofertas guardadas (H-3), no escribe en el disco del servidor (H-15), cupo compartido en Supabase (H-4) y sin datos inventados en la respuesta sin IA (H-17).
 - **1.6.19:** entrevista para una oferta (`job`), preguntas clave con tips, pretensiones de renta, gancho y seguimiento.
 - **1.6.14:** experiencia completa, modos entrevista y mejorar CV, personalidad, cupo 15 → 50, filtro de seguridad corregido (H-1) y freno por minuto en el chat (H-2).
 - **1.6.13:** separa varios datos de un mensaje sin IA.

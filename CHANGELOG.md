@@ -5,7 +5,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 
 ---
 
-## [1.6.20] - 2026-12-06 — *Opi ve tus ofertas*
+## [1.6.20] - 2026-12-06 — *Opi ve tus ofertas y cupo compartido*
 
 ### 💬 Opi
 - **H-3 resuelto: Opi ve tus ofertas guardadas.** Cuando le preguntas por vacantes, recibe desde tu navegador hasta 40 ofertas (cargo, empresa, lugar, compatibilidad y si ya postulaste; sin descripciones) y usa las 8 más relacionadas con tu pregunta. Antes las buscaba en la base del servidor, que en producción siempre estaba vacía.
@@ -14,11 +14,17 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/
 ### 🔒 Privacidad
 - **H-15 resuelto:** Opi ya no escribe tus preferencias ni logros en el disco del servidor; lo que aprende vuelve a tu navegador en la respuesta.
 
+- **H-17 resuelto:** sin IA, la propuesta de valor ya no inventa "más de 7 años" ni "Ingeniero y Líder Profesional": usa solo tu cargo, años y habilidades reales, y si tu CV no tiene cargo, Opi te lo pregunta.
+
+### ⚖️ IA gratuita
+- **H-4 resuelto: el cupo diario es uno solo para todo el servidor.** Se cuenta en Supabase (tabla `ai_quota`, con incremento atómico) en vez de la memoria de cada instancia de Vercel, donde el cupo real podía ser mayor al anunciado. Solo se guarda un hash de la persona y la IP, y se borra a los 7 días.
+- **Se activa** al ejecutar `supabase/migrations/20261206_ai_quota.sql` y agregar `SUPABASE_SERVICE_ROLE_KEY` en Vercel (pasos en [Opi](docs/especificaciones/OPI.md)). Mientras tanto, o si Supabase falla, se cuenta como antes.
+
 ### 📚 Documentación
-- Opi, arquitectura y revisión (H-3 y H-15 resueltos; H-17 encontrado: la respuesta sin IA inventa "7 años" si el CV no los trae).
+- Opi (activar el cupo compartido), arquitectura y revisión (H-3, H-4, H-15 y H-17 resueltos).
 
 ### ✅ Pruebas
-- Backend: `test_opi_jobs_context.py` (9). Frontend: `opiJobs.test.ts` (3) y e2e `interview-prep.spec.ts` (verifica que Opi recibe las ofertas).
+- Backend: `test_opi_jobs_context.py` (9), `test_shared_quota_store.py` (6), `test_opi_no_invented_data.py` (4). Frontend: `opiJobs.test.ts` (3) y e2e `interview-prep.spec.ts` (verifica que Opi recibe las ofertas).
 
 ---
 

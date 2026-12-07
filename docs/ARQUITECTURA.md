@@ -27,7 +27,7 @@ flowchart LR
 
   subgraph Supabase["Supabase"]
     IDX[("Storage: oportia-index<br/>índice diario de ofertas")]
-    DB[("Postgres: feedback,<br/>app_events (anónimos)")]
+    DB[("Postgres: feedback,<br/>app_events (anónimos),<br/>ai_quota (cupo IA, hash)")]
     AUTH["Auth + MFA (TOTP)"]
   end
 
@@ -62,7 +62,7 @@ flowchart LR
 |---|---|
 | `main.py` | Rutas de la API (73). Errores de IA → códigos 401/403/429/503/504 con mensaje para la persona. |
 | `agents/llm_provider.py` | Conexión con la IA: Gemini, OpenAI o Claude; reintento con Flash-Lite, plazos, cortacircuitos. |
-| `agents/shared_ai.py` | IA gratuita: cupo diario por persona/IP/total y cortacircuitos (en memoria de cada instancia; ver hallazgo H-4). |
+| `agents/shared_ai.py` | IA gratuita: cupo diario por persona/IP/total y cortacircuitos Desde 1.6.20 el cupo se cuenta en Supabase (`ai_quota`, compartido entre instancias); sin clave o si Supabase falla, en memoria. |
 | `agents/preference_learner.py` | Opi: conversación, aprendizaje de logros y preferencias. |
 | `agents/opi_context.py` | Opi: lo que sabe de la persona, modos (entrevista, mejorar CV) y filtro de seguridad. Funciones puras. |
 | `agents/profile_analyzer.py`, `cv_builder.py` | Lectura del CV y armado del CV adaptado. |
