@@ -14,7 +14,7 @@ from app.models.schemas import (
 )
 from app.storage.db import db
 from app.agents.llm_provider import llm, USER_FACING_LLM_ERRORS
-from app.agents.opi_context import build_candidate_context, build_offer_context, detect_mode, is_prohibited, MODE_INSTRUCTIONS
+from app.agents.opi_context import build_candidate_context, build_jobs_context, build_offer_context, detect_mode, is_prohibited, MODE_INSTRUCTIONS
 
 logger = logging.getLogger(__name__)
 
@@ -350,7 +350,8 @@ RESPONDE ÚNICAMENTE CON UN JSON:
         prefs: Optional[UserPreferences] = None,
         save_to_db: bool = True,
         mode: Optional[str] = None,
-        job: Optional[Dict[str, Any]] = None
+        job: Optional[Dict[str, Any]] = None,
+        jobs: Optional[List[Dict[str, Any]]] = None
     ) -> Dict[str, Any]:
         """
         Opi — Copiloto Profesional de Oportia Jobs IA.
@@ -405,31 +406,20 @@ RESPONDE ÚNICAMENTE CON UN JSON:
         ]
         is_job_query = any(k in msg_lower for k in job_intent_keywords)
 
+        # 1.6.20 (H-3): las ofertas llegan desde el navegador. La base del servidor solo existe en modo local
+        # con estado; en producción (sin estado) siempre estaba vacía y Opi nunca veía las ofertas.
+        if jobs is None and save_to_db:
+            jobs = [j.model_dump() for j in db.get_jobs()]
+        browser_jobs = jobs or []
         relevant_jobs_section = ""
         if is_job_query:
-            all_jobs = db.get_jobs()
-            if all_jobs:
-                # Rank jobs by keyword match with user query or highest fit
-                scored_jobs = []
-                for j in all_jobs:
-                    j_text = f"{j.title} {j.company} {j.location} {j.description or ''}".lower()
-                    words = [w for w in msg_lower.split() if len(w) > 3]
-                    score = sum(2 for w in words if w in j_text)
-                    if j.is_remote and "remot" in msg_lower:
-                        score += 3
-                    scored_jobs.append((score, j))
-
-                scored_jobs.sort(key=lambda x: (x[0], x[1].fit_score or 0), reverse=True)
-                top_jobs = [item[1] for item in scored_jobs[:5]]
-
-                lines = [
-                    f"• {j.title} en {j.company} ({'100% Remoto' if j.is_remote else j.location or 'Chile'})"
-                    for j in top_jobs
-                ]
-                relevant_jobs_section = (
-                    "OFERTAS REALES ACTUALMENTE EN EL RADAR (Usa únicamente estas si el usuario pregunta por vacantes):\n"
-                    + "\n".join(lines)
-                )
+            jobs_context = build_jobs_context(browser_jobs, message)
+            relevant_jobs_section = (
+                "OFERTAS DE LA PERSONA (usa únicamente estas si pregunta por vacantes; no inventes otras):\n" + jobs_context
+                if jobs_context else
+                "OFERTAS DE LA PERSONA: no tiene ofertas guardadas todavía. Si pregunta por vacantes, sugiérele ir a "
+                "'Buscar empleo' y guardar las que le interesen; no inventes ofertas."
+            )
 
         # ── 3. Strict & Token-Efficient System Instructions with Proactive Coaching ──
         system_instruction = (
@@ -592,7 +582,8 @@ FORMATO OBLIGATORIO JSON (ESTRICTAMENTE EN PROSA PROFESIONAL, NUNCA CÓDIGO NI S
                     if cleaned_str:
                         prefs.profile_dna.core_strengths = cleaned_str[:5]
                 self._update_maturity(prefs)
-                db.save_preferences(prefs)
+                if save_to_db:  # H-15: sin estado, nada se escribe en el disco del servidor
+                    db.save_preferences(prefs)
 
             # Process STAR Story if detected
             story_data = res.get("star_story")
@@ -697,7 +688,8 @@ FORMATO OBLIGATORIO JSON (ESTRICTAMENTE EN PROSA PROFESIONAL, NUNCA CÓDIGO NI S
                     prefs.profile_dna = ProfileDNA()
                 prefs.profile_dna.summary = new_vp
                 self._update_maturity(prefs)
-                db.save_preferences(prefs)
+                if save_to_db:  # H-15
+                    db.save_preferences(prefs)
                 reply = (
                     f"He analizado tus antecedentes y actualizado exitosamente tu **Propuesta de Valor Sintetizada** en tu ADN profesional:\n\n"
                     f"> \"{new_vp}\"\n\n"
@@ -705,10 +697,13 @@ FORMATO OBLIGATORIO JSON (ESTRICTAMENTE EN PROSA PROFESIONAL, NUNCA CÓDIGO NI S
                     f"adaptar tus cartas de presentación y calibrar tu Fit Score. ¿Deseas enfatizar alguna especialidad o logro adicional?"
                 )
                 quick_replies = ["Guardar y continuar", "Enfatizar liderazgo", "Buscar vacantes afines"]
+            elif is_job_query and not browser_jobs:
+                reply = ("Todavía no tienes ofertas guardadas. Entra a 'Buscar empleo', guarda las que te interesen "
+                         "y te ayudo a elegir y a preparar tu postulación.")
+                quick_replies = ["¿Cómo subir mi compatibilidad?", "Mejorar mi CV"]
             elif is_job_query:
-                all_jobs = db.get_jobs()
-                top = all_jobs[:3]
-                jobs_summary = "\n".join([f"• {j.title} en {j.company} ({'100% Remoto' if j.is_remote else j.location or 'Chile'})" for j in top])
+                all_jobs = browser_jobs  # H-3: las del navegador (antes db.get_jobs(), vacío sin estado)
+                jobs_summary = "\n".join(l for l in build_jobs_context(all_jobs, message).splitlines()[1:4])
                 reply = (
                     f"Considerando tu búsqueda, en tu Radar tienes {len(all_jobs)} oportunidades indexadas. "
                     f"Entre las más compatibles con tu perfil:\n{jobs_summary}\n"
@@ -749,7 +744,8 @@ FORMATO OBLIGATORIO JSON (ESTRICTAMENTE EN PROSA PROFESIONAL, NUNCA CÓDIGO NI S
                 )
                 prefs.learned_star_stories.insert(0, heuristic_story)
                 self._update_maturity(prefs)
-                db.save_preferences(prefs)
+                if save_to_db:  # H-15
+                    db.save_preferences(prefs)
 
             return {
                 "reply": reply,
