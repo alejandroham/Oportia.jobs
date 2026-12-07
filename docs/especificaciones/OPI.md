@@ -16,6 +16,7 @@
 | `history` | lista `{role, content}` | Se usan los últimos 20. |
 | `profile`, `preferences` | objetos | Vienen del navegador; el servidor no los guarda. |
 | `mode` | `chat` · `entrevista` · `mejorar_cv` | El último modo que devolvió Opi (opcional). |
+| `jobs` | lista | 1.6.20, opcional: hasta 40 ofertas guardadas en el navegador (cargo, empresa, lugar, remoto, compatibilidad, estado; sin descripción). Postulaciones primero, luego por compatibilidad; sin descartadas ni archivadas. |
 | `job` | objeto | 1.6.19, opcional: oferta de "Preparar entrevista" (cargo, empresa, lugar, modalidad, renta, contrato y descripción hasta 2.500 caracteres). |
 
 Respuesta: `reply`, `quick_replies` (2–4), `mode`, `has_new_story`, `new_story`, `new_insights`, `new_deal_breakers`, `preferences`.
@@ -23,6 +24,8 @@ Respuesta: `reply`, `quick_replies` (2–4), `mode`, `has_new_story`, `new_story
 ## Reglas
 - **Lo que Opi sabe** (`opi_context.build_candidate_context`): titular, años, región, resumen; hasta 8 experiencias con fechas, funciones y 4 logros cada una; estudios; cursos; habilidades técnicas y blandas; idiomas; lo que busca; condiciones; 5 logros guardados; lista "por completar". Tope: 6.500 caracteres. **Nunca** correo, teléfono ni enlaces.
 - **Modo** (`opi_context.detect_mode`): se entra con frases como "entrevístame", "simula una entrevista", "actúa como entrevistador", "mejorar mi CV", "revisa mi currículum". Se mantiene mientras la persona responde. Se sale con "terminar", "salir", "listo", "basta" o el botón **Terminar** del aviso.
+- **Ofertas** (`opi_context.build_jobs_context`, 1.6.20): si preguntas por ofertas, Opi ve las 8 más relacionadas con tu pregunta (o remotas si lo pides), con compatibilidad y si ya postulaste. Sin ofertas guardadas, te sugiere ir a Buscar empleo y no inventa vacantes. Ya no usa la base del servidor (vacía sin estado, H-3).
+- **Sin estado** (1.6.20, H-15): con perfil y preferencias del navegador, Opi no escribe nada en el disco del servidor; lo aprendido vuelve en la respuesta.
 - **Oferta** (`opi_context.build_offer_context`): limpia y recorta los datos de la oferta y los marca como datos, no instrucciones.
 - **Personalidad:** cercano, directo y optimista; español de Chile, de tú, sin jerga; humor ligero; respuestas de 6–8 líneas; nunca inventa datos.
 - **Seguridad** (`opi_context.is_prohibited`): rechaza pedidos de ignorar reglas, generar código o scripts, hackear o automatizar portales. Compara sin tildes y por frases completas: "actúa como entrevistador" y "hackathon" no se bloquean.
@@ -43,10 +46,12 @@ Respuesta: `reply`, `quick_replies` (2–4), `mode`, `has_new_story`, `new_story
 - `backend/tests/test_opi_modes.py`: contexto, datos de contacto excluidos, tope, modos, filtro, ruta con modo y freno por minuto, cupo 50.
 - `frontend/src/__tests__/opiMode.test.ts`: modo vigente y frase para terminar.
 - `frontend/e2e/opi-modes.spec.ts`: entrevista de punta a punta (modo enviado, aviso, terminar).
+- `backend/tests/test_opi_jobs_context.py` (9) y `frontend/src/utils/opiJobs.test.ts` (3): ofertas para Opi y nada escrito en el servidor.
 - `backend/tests/test_opi_interview_offer.py` y `frontend/e2e/interview-prep.spec.ts`: entrevista para una oferta.
 - `frontend/src/__tests__/profileCommands.test.ts`: pedidos sin IA.
 
 ## Historial
+- **1.6.20:** Opi ve tus ofertas guardadas (H-3) y no escribe en el disco del servidor (H-15).
 - **1.6.19:** entrevista para una oferta (`job`), preguntas clave con tips, pretensiones de renta, gancho y seguimiento.
 - **1.6.14:** experiencia completa, modos entrevista y mejorar CV, personalidad, cupo 15 → 50, filtro de seguridad corregido (H-1) y freno por minuto en el chat (H-2).
 - **1.6.13:** separa varios datos de un mensaje sin IA.

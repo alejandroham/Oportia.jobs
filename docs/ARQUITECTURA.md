@@ -83,6 +83,7 @@ flowchart LR
 | `utils/opiMode.ts` | Modo vigente de Opi y aviso para terminarlo. |
 | `utils/opiInterview.ts` | "Preparar entrevista": abre a Opi con los datos de la oferta (evento `oportia:opi-interview`). |
 | `utils/interviewGuide.ts` | Guía para la entrevista, sin IA. |
+| `utils/opiJobs.ts` | Ofertas guardadas que se envían a Opi (sin descripción). |
 | `utils/autoSearch.ts` | Carga diaria de ofertas según el perfil y mezcla de resultados sin perder puntajes. |
 | `utils/applications.ts` | Orden de Mis postulaciones, Próximo paso y correo para postular. |
 
@@ -97,8 +98,8 @@ sequenceDiagram
   participant IA as Gemini
   P->>A: "Entrevístame para TENS"
   A->>A: ¿Es un pedido de cambio al perfil? (sin IA)
-  A->>API: mensaje + historial (20) + perfil + preferencias + modo actual (+ oferta si prepara entrevista)
-  API->>O: is_prohibited · detect_mode · build_candidate_context · build_offer_context
+  A->>API: mensaje + historial (20) + perfil + preferencias + modo actual + ofertas guardadas (+ oferta si prepara entrevista)
+  API->>O: is_prohibited · detect_mode · build_candidate_context · build_jobs_context · build_offer_context
   API->>IA: instrucciones (personalidad + modo) + lo que sabe de la persona
   IA-->>API: JSON (respuesta, respuestas rápidas, logros aprendidos)
   API-->>A: respuesta + modo
