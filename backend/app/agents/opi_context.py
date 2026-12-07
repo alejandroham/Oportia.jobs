@@ -131,6 +131,29 @@ def detect_mode(message: str, previous_mode: Optional[str]) -> OpiMode:
     return "chat"
 
 
+_DEFAULT_HEADLINES = {"", "profesional", "candidato"}
+
+
+def value_proposition_from_profile(profile: CandidateProfile) -> Optional[str]:
+    """Propuesta de valor sin IA, solo con datos del CV (H-17: antes inventaba "7 años" y un cargo).
+
+    None si no hay cargo ni profesión: entonces Opi pregunta en vez de inventar.
+    """
+    candidates = [profile.headline, profile.primary_profession] + [e.role for e in profile.experiences[:1]]
+    title = next((t.strip() for t in candidates if t and t.strip().lower() not in _DEFAULT_HEADLINES), None)
+    if not title:
+        return None
+    text = title
+    years = profile.years_of_experience or 0
+    if years >= 1:
+        text += f" con {int(years) if float(years).is_integer() else years} años de experiencia"
+    skills = [s.strip() for s in profile.technical_skills[:3] if s and s.strip()]
+    if skills:
+        listed = skills[0] if len(skills) == 1 else ", ".join(skills[:-1]) + f" y {skills[-1]}"
+        text += f", con conocimientos en {listed}"
+    return text + "."
+
+
 def build_offer_context(job: Optional[dict]) -> str:
     """Datos de la oferta para que Opi entreviste para ESE cargo. Vacío si no hay oferta con cargo.
 

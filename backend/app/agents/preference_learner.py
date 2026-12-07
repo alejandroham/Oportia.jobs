@@ -14,7 +14,7 @@ from app.models.schemas import (
 )
 from app.storage.db import db
 from app.agents.llm_provider import llm, USER_FACING_LLM_ERRORS
-from app.agents.opi_context import build_candidate_context, build_jobs_context, build_offer_context, detect_mode, is_prohibited, MODE_INSTRUCTIONS
+from app.agents.opi_context import build_candidate_context, build_jobs_context, value_proposition_from_profile, build_offer_context, detect_mode, is_prohibited, MODE_INSTRUCTIONS
 
 logger = logging.getLogger(__name__)
 
@@ -675,15 +675,14 @@ FORMATO OBLIGATORIO JSON (ESTRICTAMENTE EN PROSA PROFESIONAL, NUNCA CÓDIGO NI S
                     last_user_message = prev_m.get("content", "").strip()
                     break
 
-            if is_value_prop_intent:
-                # Deterministic synthesis of Value Proposition from candidate profile
-                skills_summary = ", ".join(top_skills[:3]) if top_skills else "gestión tecnológica y arquitectura de soluciones"
-                exp_years = profile.years_of_experience or 7
-                title = profile.headline or profile.primary_profession or "Ingeniero y Líder Profesional"
-                new_vp = (
-                    f"{title} con más de {exp_years} años de trayectoria demostrable, especializado en {skills_summary}. "
-                    f"Orientado a la optimización de procesos, liderazgo de proyectos estratégicos y generación de impacto operativo medible."
-                )
+            new_vp = value_proposition_from_profile(profile) if is_value_prop_intent else None
+            if is_value_prop_intent and not new_vp:
+                # H-17: sin cargo ni profesión en el CV, se pregunta en vez de inventar uno.
+                reply = ("Para armar tu propuesta de valor necesito saber tu cargo o profesión. ¿Cuál es? "
+                         "También puedes completarlo en Mi perfil.")
+                quick_replies = ["Ir a Mi perfil", "Mejorar mi CV"]
+            elif is_value_prop_intent:
+                # Solo con datos reales del CV (H-17: antes inventaba "más de 7 años" y "Ingeniero y Líder Profesional").
                 if not prefs.profile_dna:
                     prefs.profile_dna = ProfileDNA()
                 prefs.profile_dna.summary = new_vp
@@ -691,12 +690,10 @@ FORMATO OBLIGATORIO JSON (ESTRICTAMENTE EN PROSA PROFESIONAL, NUNCA CÓDIGO NI S
                 if save_to_db:  # H-15
                     db.save_preferences(prefs)
                 reply = (
-                    f"He analizado tus antecedentes y actualizado exitosamente tu **Propuesta de Valor Sintetizada** en tu ADN profesional:\n\n"
-                    f"> \"{new_vp}\"\n\n"
-                    f"Esta síntesis ya quedó integrada en tu memoria cognitiva y servirá de base para alinear el Comité de Selección, "
-                    f"adaptar tus cartas de presentación y calibrar tu Fit Score. ¿Deseas enfatizar alguna especialidad o logro adicional?"
+                    f"Armé tu propuesta de valor con lo que dice tu CV:\n\n> \"{new_vp}\"\n\n"
+                    f"Agrégale un logro con números para que destaque más. ¿Cuál es el resultado del que estás más orgulloso?"
                 )
-                quick_replies = ["Guardar y continuar", "Enfatizar liderazgo", "Buscar vacantes afines"]
+                quick_replies = ["Agregar un logro", "Mejorar mi CV", "Buscar ofertas afines"]
             elif is_job_query and not browser_jobs:
                 reply = ("Todavía no tienes ofertas guardadas. Entra a 'Buscar empleo', guarda las que te interesen "
                          "y te ayudo a elegir y a preparar tu postulación.")
