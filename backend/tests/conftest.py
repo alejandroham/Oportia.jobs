@@ -21,6 +21,12 @@ from app.agents.llm_provider import llm
 from app.models.schemas import CandidateProfile, JobPosting, UserPreferences
 
 @pytest.fixture(autouse=True)
+def no_shared_quota_store(monkeypatch):
+    """1.6.20 (H-4): las pruebas cuentan el cupo en memoria aunque la terminal tenga la clave de Supabase."""
+    monkeypatch.delenv("SUPABASE_SERVICE_ROLE_KEY", raising=False)
+
+
+@pytest.fixture(autouse=True)
 def isolated_db(monkeypatch):
     """
     Directs all file storage to a temporary directory for each test run.

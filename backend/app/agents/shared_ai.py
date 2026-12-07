@@ -12,19 +12,25 @@ Reglas:
 - Si se agota cualquier cupo, o Google responde que no hay cuota, se responde
   "El servicio de IA está descansando un momento..." (código ai_resting).
 
-Los contadores viven en memoria del proceso y se reinician cada día (hora de Chile) o al
-reiniciar el servidor. En plan gratuito esto basta: si se excede la cuota real de Google,
-Google responde 429 sin costo y se muestra el mismo mensaje.
+1.6.20 (H-4): los contadores viven en Supabase (tabla ai_quota, ver supabase/migrations/20261206_ai_quota.sql),
+compartidos entre todas las instancias del servidor. Se activa con SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY.
+Sin esas variables, o si Supabase no responde, se cuenta como antes: en la memoria de cada instancia
+(se reinicia cada día, hora de Chile, o al reiniciar). Si se excede la cuota real de Google, Google
+responde 429 sin costo y se muestra el mismo mensaje.
 """
 
 import contextvars
 import hashlib
+import logging
 import os
 import threading
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Dict, Optional, Tuple
 
+import requests
+
+logger = logging.getLogger(__name__)
 
 RESTING_MESSAGE = (
     "El servicio de IA está descansando un momento, intenta de nuevo en unos minutos. "
@@ -99,6 +105,49 @@ class _DayCounters:
     total: int = 0
 
 
+class SupabaseQuotaStore:
+    """Cupo compartido: funciones SQL atómicas en Supabase (oportia_ai_consume, _remaining y _refund)."""
+
+    TIMEOUT_SECONDS = 3.0
+
+    def __init__(self, base_url: str, key: str) -> None:
+        self._base = base_url.rstrip("/")
+        self._key = key
+
+    def call(self, fn: str, day: str, user_key: str, ip_key: str) -> int:
+        from app.indexer.store import auth_headers  # mismas reglas de clave que el índice diario
+        res = requests.post(
+            f"{self._base}/rest/v1/rpc/{fn}",
+            json={"p_day": day, "p_user": user_key, "p_ip": ip_key, "p_user_limit": per_user_limit(),
+                  "p_ip_limit": per_ip_limit(), "p_total_limit": total_limit()},
+            headers={**auth_headers(self._key), "Content-Type": "application/json"},
+            timeout=self.TIMEOUT_SECONDS,
+        )
+        if res.status_code >= 300:
+            # Solo el código: la respuesta podría repetir datos de la petición.
+            raise RuntimeError(f"Supabase respondió {res.status_code} en {fn}")
+        return int(res.json())
+
+
+def quota_store() -> Optional[SupabaseQuotaStore]:
+    from app.indexer.store import clean_key
+    base = (os.environ.get("SUPABASE_URL") or "").strip()
+    key = clean_key(os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or "")
+    return SupabaseQuotaStore(base, key) if base and key else None
+
+
+def _shared(fn: str, client_id: str, ip: str, keys: Tuple[str, str]) -> Optional[int]:
+    """Llama a Supabase; None si no está configurado o falló (entonces se cuenta en memoria)."""
+    store = quota_store()
+    if store is None:
+        return None
+    try:
+        return store.call(fn, _today(), keys[0], keys[1])
+    except Exception as e:  # red, clave o tabla faltante: la app sigue funcionando
+        logger.warning(f"[IA gratuita] Cupo compartido no disponible ({type(e).__name__}: {e}); se cuenta en memoria.")
+        return None
+
+
 class SharedAIQuota:
     def __init__(self) -> None:
         self._lock = threading.Lock()
@@ -113,6 +162,9 @@ class SharedAIQuota:
         return _anon("u:" + (client_id or ip)), _anon("ip:" + ip)
 
     def remaining(self, client_id: str, ip: str) -> int:
+        shared = _shared("oportia_ai_remaining", client_id, ip, self._keys(client_id, ip))
+        if shared is not None:
+            return shared
         with self._lock:
             self._roll()
             u, i = self._keys(client_id, ip)
@@ -124,6 +176,12 @@ class SharedAIQuota:
 
     def consume(self, client_id: str, ip: str) -> int:
         """Descuenta 1 consulta. Devuelve lo que queda o lanza AIRestingError."""
+        shared = _shared("oportia_ai_consume", client_id, ip, self._keys(client_id, ip))
+        if shared is not None:
+            if shared < 0:
+                from app.agents.llm_provider import AIRestingError  # import diferido: evita ciclo
+                raise AIRestingError(RESTING_MESSAGE)
+            return shared
         with self._lock:
             self._roll()
             u, i = self._keys(client_id, ip)
@@ -142,6 +200,9 @@ class SharedAIQuota:
 
     def refund(self, client_id: str, ip: str) -> int:
         """Devuelve 1 consulta (cuando la falla fue de Google y no de la persona)."""
+        shared = _shared("oportia_ai_refund", client_id, ip, self._keys(client_id, ip))
+        if shared is not None:
+            return shared
         with self._lock:
             self._roll()
             u, i = self._keys(client_id, ip)
